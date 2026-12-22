@@ -141,7 +141,7 @@ function InspectorSide({
 
             <button
               onClick={onClose}
-              className="absolute top-3 right-3 p-1.5 pointer-coarse:top-1 pointer-coarse:right-1 pointer-coarse:p-3 rounded-full bg-slate-950/75 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/70 transition-colors"
+              className="absolute top-3 right-3 p-1.5 pointer-coarse:top-1 pointer-coarse:right-1 pointer-coarse:p-3.5 rounded-full bg-slate-950/75 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/70 transition-colors"
               title="Close Inspector"
             >
               <X size={16} />

@@ -4,7 +4,12 @@ import { createCameraState } from './canvas/camera';
 import { useCanvasEngine } from './canvas/useCanvasEngine';
 import { useCanvasInteractions } from './canvas/useCanvasInteractions';
 import { useMapFraming } from './canvas/useMapFraming';
-import { BUTTON_ZOOM_STEP, LANDSCAPE_GRID, PORTRAIT_GRID } from './graph/constants';
+import {
+  BUTTON_ZOOM_STEP,
+  LANDSCAPE_GRID,
+  PORTRAIT_GRID,
+  SHORT_MEDIA_QUERY,
+} from './graph/constants';
 import { computeChronologicalLayout } from './graph/layout';
 import { computeLineage } from './graph/lineage';
 import { searchGraph } from './graph/search';
@@ -61,6 +66,8 @@ export default function AestheticsTree() {
     closeTopPanel,
   } = usePanels({ hasSelection: selectedId !== null, clearSelection });
   const isTouch = useMediaQuery('(pointer: coarse)');
+  const isShort = useMediaQuery(SHORT_MEDIA_QUERY);
+  const compactDecades = panel.isSheet || isShort;
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [searchFocused, setSearchFocused] = useState<boolean>(false);
@@ -206,7 +213,7 @@ export default function AestheticsTree() {
     showSubgenres,
     showChronological,
     showOverlaps,
-    compactDecades: panel.isSheet,
+    compactDecades,
   });
   useEffect(() => {
     sceneRef.current = {
@@ -217,7 +224,7 @@ export default function AestheticsTree() {
       showSubgenres,
       showChronological,
       showOverlaps,
-      compactDecades: panel.isSheet,
+      compactDecades,
     };
     dirtyRef.current = true;
   }, [
@@ -228,7 +235,7 @@ export default function AestheticsTree() {
     showSubgenres,
     showChronological,
     showOverlaps,
-    panel.isSheet,
+    compactDecades,
   ]);
 
   useCanvasEngine({

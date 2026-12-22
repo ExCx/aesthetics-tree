@@ -18,7 +18,7 @@ export interface DotLabelArgs {
   hasSelection: boolean;
   candidates: LabelCandidate[];
   /**
-   * Narrow maps only: titles shift sideways, still touching their dot's column,
+   * Phones only: titles shift sideways, still touching their dot's column,
    * to stay whole between the decade labels and the right edge.
    */
   keepInView: boolean;
@@ -214,7 +214,7 @@ export function drawDecadeBadges({
 }
 
 /**
- * Slim decade labels for upright phones, in the map's own left margin. Ones
+ * Slim decade labels for phones, in the map's own left margin. Ones
  * that would overlap the label above are skipped; zooming in brings them back.
  */
 export function drawCompactDecades({

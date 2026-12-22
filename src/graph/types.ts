@@ -172,7 +172,7 @@ export interface SceneState {
   showSubgenres: boolean;
   showChronological: boolean;
   showOverlaps: boolean;
-  /** Slim decade labels for narrow maps instead of the full badges. */
+  /** Phones: slim decade labels instead of the full badges, and whole titles. */
   compactDecades: boolean;
 }
 

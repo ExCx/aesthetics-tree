@@ -66,6 +66,7 @@ export const PAN_MIN_VISIBLE_FRACTION = 0.5;
 export const DRAWER_WIDTH = 380;
 /** Viewports at most this tall (phones held sideways) get a narrower drawer. */
 export const SHORT_VIEWPORT_HEIGHT = 500;
+export const SHORT_MEDIA_QUERY = `(max-height: ${SHORT_VIEWPORT_HEIGHT}px)`;
 /** Drawer share of the width on those short viewports. */
 export const DRAWER_SHORT_FRACTION = 0.45;
 

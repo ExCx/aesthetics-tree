@@ -103,7 +103,7 @@ export function FilterControls({
               ? `${lineageDepth} hop${lineageDepth === 1 ? '' : 's'}`
               : 'All hops'
           }
-          className="w-full h-1.5 pointer-coarse:h-8 accent-fuchsia-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+          className="w-full h-1.5 pointer-coarse:h-11 accent-fuchsia-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
         />
 
         <div className="flex justify-between px-0.5 text-[10px] font-medium">

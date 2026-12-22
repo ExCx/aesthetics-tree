@@ -87,7 +87,7 @@ export function WikiLink({ url }: { url: string }) {
       href={url}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 pointer-coarse:min-h-10 rounded-lg bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-500/40 text-fuchsia-300 text-xs font-semibold transition-colors"
+      className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 pointer-coarse:min-h-11 rounded-lg bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-500/40 text-fuchsia-300 text-xs font-semibold transition-colors"
     >
       <span>Aesthetics Wiki</span>
       <ExternalLink size={12} />
@@ -235,7 +235,7 @@ export function InspectorDetails({
                   <button
                     key={pId}
                     onClick={() => onFocusNode(pId)}
-                    className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-200 text-xs font-medium transition-colors pointer-coarse:min-h-10 flex items-center gap-1.5"
+                    className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-200 text-xs font-medium transition-colors pointer-coarse:min-h-11 flex items-center gap-1.5"
                   >
                     <span>{pNode?.label || pId}</span>
                     {pNode?.year && (
@@ -262,7 +262,7 @@ export function InspectorDetails({
                   <button
                     key={cId}
                     onClick={() => onFocusNode(cId)}
-                    className="px-2.5 py-1 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-200 text-xs font-medium transition-colors pointer-coarse:min-h-10 flex items-center gap-1.5"
+                    className="px-2.5 py-1 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-200 text-xs font-medium transition-colors pointer-coarse:min-h-11 flex items-center gap-1.5"
                   >
                     <span>{cNode?.label || cId}</span>
                     {cNode?.year && (
@@ -289,7 +289,7 @@ export function InspectorDetails({
                   <button
                     key={peerId}
                     onClick={() => onFocusNode(peerId)}
-                    className="px-2.5 py-1 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 text-purple-200 text-xs font-medium transition-colors pointer-coarse:min-h-10"
+                    className="px-2.5 py-1 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 text-purple-200 text-xs font-medium transition-colors pointer-coarse:min-h-11"
                   >
                     {peerNode?.label || peerId}
                   </button>
