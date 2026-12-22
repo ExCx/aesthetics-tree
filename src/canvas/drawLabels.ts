@@ -1,4 +1,5 @@
 import {
+  COMPACT_DECADE_FONT,
   FONT_FAMILY,
   HEADER_HEIGHT,
   LANE_COUNT_FONT,
@@ -16,7 +17,17 @@ export interface DotLabelArgs {
   camY: number;
   hasSelection: boolean;
   candidates: LabelCandidate[];
+  /**
+   * Narrow maps only: titles shift sideways, still touching their dot's column,
+   * to stay whole between the decade labels and the right edge.
+   */
+  keepInView: boolean;
 }
+
+const COMPACT_DECADE_HEIGHT = 14;
+/** Holds "1970s"; the two word labels get `COMPACT_DECADE_WIDTH_LONG`. */
+const COMPACT_DECADE_WIDTH = 34;
+const COMPACT_DECADE_WIDTH_LONG = 50;
 
 /**
  * Inverse-zoom readable titles rendered in SCREEN space above each dot.
@@ -35,6 +46,7 @@ export function drawDotLabels({
   camY,
   hasSelection,
   candidates,
+  keepInView,
 }: DotLabelArgs): LabelBox[] {
   if (candidates.length === 0) return [];
 
@@ -77,8 +89,14 @@ export function drawDotLabels({
     const pillW = Math.max(24, (item.node.labelWidth || 70) * (screenFontPx / 12) + 14);
     const labelText = item.node.label;
 
-    const boxLeft = screenX - pillW / 2;
-    const boxRight = screenX + pillW / 2;
+    let boxLeft = screenX - pillW / 2;
+    if (keepInView) {
+      // Bounded by the dot, so titles leave the screen with it.
+      const dotEdge = dotScreenRadius + 2;
+      boxLeft = Math.max(boxLeft, Math.min(COMPACT_DECADE_WIDTH + 2, screenX - dotEdge));
+      boxLeft = Math.min(boxLeft, Math.max(width - 4 - pillW, screenX + dotEdge - pillW));
+    }
+    const boxRight = boxLeft + pillW;
     const boxTop = labelBottomY - pillH;
     const boxBottom = labelBottomY;
 
@@ -138,7 +156,7 @@ export function drawDotLabels({
         : item.node.tier === 1
         ? '#f1f5f9'
         : '#cbd5e1';
-    ctx.fillText(labelText, screenX, boxTop + pillH / 2 + 0.5);
+    ctx.fillText(labelText, boxLeft + pillW / 2, boxTop + pillH / 2 + 0.5);
   }
   ctx.globalAlpha = 1;
   return placedScreenBoxes;
@@ -192,5 +210,44 @@ export function drawDecadeBadges({
     ctx.fillStyle = '#64748b';
     ctx.textAlign = 'right';
     ctx.fillText(String(lane.count), 103, badgeY + 11.5);
+  }
+}
+
+/**
+ * Slim decade labels for upright phones, in the map's own left margin. Ones
+ * that would overlap the label above are skipped; zooming in brings them back.
+ */
+export function drawCompactDecades({
+  ctx,
+  height,
+  k,
+  camY,
+  swimlanes,
+}: DecadeBadgeArgs): void {
+  ctx.font = COMPACT_DECADE_FONT;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+
+  let previousBottom = -Infinity;
+  for (let i = 0; i < swimlanes.length; i++) {
+    const lane = swimlanes[i];
+    const screenTop = lane.top * k + camY;
+    const screenBottom = lane.bottom * k + camY;
+    if (screenBottom < HEADER_HEIGHT || screenTop > height) continue;
+
+    // Near the top of its band, centred in thin bands, and sticking below the
+    // header until the band has scrolled past.
+    const inBand =
+      screenTop + Math.min(6, (screenBottom - screenTop - COMPACT_DECADE_HEIGHT) / 2);
+    const lowest = Math.max(inBand, screenBottom - COMPACT_DECADE_HEIGHT);
+    const top = Math.min(Math.max(HEADER_HEIGHT + 6, inBand), lowest);
+    if (top < previousBottom) continue;
+    previousBottom = top + COMPACT_DECADE_HEIGHT;
+
+    const labelWidth = lane.label.length > 5 ? COMPACT_DECADE_WIDTH_LONG : COMPACT_DECADE_WIDTH;
+    ctx.fillStyle = 'rgba(9, 13, 22, 0.8)';
+    ctx.fillRect(0, top, labelWidth, COMPACT_DECADE_HEIGHT);
+    ctx.fillStyle = lane.color;
+    ctx.fillText(lane.label, 4, top + COMPACT_DECADE_HEIGHT / 2 + 0.5);
   }
 }

@@ -6,6 +6,8 @@
  * the render functions, not in this module.
  */
 
+import type { LayoutGrid } from './types';
+
 // ---------------------------------------------------------------------------
 // Layout geometry (precomputed, never measured per frame)
 // ---------------------------------------------------------------------------
@@ -14,7 +16,10 @@ export const NODE_H = 36;
 export const H_GAP = 26;
 export const SUBROW_H = 54;
 export const ERA_PADDING_Y = 36;
-export const MAX_COLS_PER_SUBROW = 34;
+/** Fits wide screens. */
+export const LANDSCAPE_GRID: LayoutGrid = { columns: 34, sideMargin: 180 };
+/** Fits upright phones: time runs down the screen instead of along it. */
+export const PORTRAIT_GRID: LayoutGrid = { columns: 14, sideMargin: 60 };
 
 /** 256×256 spatial hash cell size. Must match layout insertion + hit-testing. */
 export const SPATIAL_CELL_SIZE = 256;
@@ -91,6 +96,7 @@ export const CARD_LABEL_FONT_BOLD = `700 12px ${FONT_FAMILY}`;
 export const CARD_LABEL_FONT_MEDIUM = `500 12px ${FONT_FAMILY}`;
 export const LANE_LABEL_FONT = `700 11px ${FONT_FAMILY}`;
 export const LANE_COUNT_FONT = `500 10px ${FONT_FAMILY}`;
+export const COMPACT_DECADE_FONT = `700 10px ${FONT_FAMILY}`;
 
 // ---------------------------------------------------------------------------
 // Canvas palette

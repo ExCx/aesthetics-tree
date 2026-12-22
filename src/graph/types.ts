@@ -109,6 +109,14 @@ export interface LayoutEdge extends GraphEdge, BezierGeometry {
   targetTier: number;
 }
 
+/** How the layout wraps each decade. */
+export interface LayoutGrid {
+  /** Most nodes side by side before a decade wraps onto another row. */
+  columns: number;
+  /** World px kept free on both sides of the map. */
+  sideMargin: number;
+}
+
 export interface Swimlane {
   id: string;
   label: string;
@@ -164,6 +172,8 @@ export interface SceneState {
   showSubgenres: boolean;
   showChronological: boolean;
   showOverlaps: boolean;
+  /** Slim decade labels for narrow maps instead of the full badges. */
+  compactDecades: boolean;
 }
 
 // ============================================================================

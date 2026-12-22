@@ -13,7 +13,7 @@ import type {
   ThumbnailLoader,
 } from '../graph/types';
 import { drawActiveEdges } from './drawEdges';
-import { drawDecadeBadges, drawDotLabels } from './drawLabels';
+import { drawCompactDecades, drawDecadeBadges, drawDotLabels } from './drawLabels';
 import { drawNodes } from './drawNodes';
 
 export interface RenderSceneArgs {
@@ -159,11 +159,13 @@ export function renderScene({
       camY,
       hasSelection,
       candidates: labelCandidates,
+      keepInView: scene.compactDecades,
     });
   }
 
   // 5) Sticky left-edge decade badges (screen space)
-  drawDecadeBadges({
+  const drawDecades = scene.compactDecades ? drawCompactDecades : drawDecadeBadges;
+  drawDecades({
     ctx,
     height,
     k,

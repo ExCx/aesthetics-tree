@@ -1,18 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { normalizeGraphDataset } from './data/normalizeGraph';
-import {
-  clampCameraToBounds,
-  computeFitView,
-  computeFocusView,
-  computeViewportInsets,
-  createCameraState,
-  setCameraTarget,
-  snapCamera,
-} from './canvas/camera';
+import { createCameraState } from './canvas/camera';
 import { useCanvasEngine } from './canvas/useCanvasEngine';
 import { useCanvasInteractions } from './canvas/useCanvasInteractions';
-import { useRevealSelection } from './canvas/useRevealSelection';
-import { BUTTON_ZOOM_STEP } from './graph/constants';
+import { useMapFraming } from './canvas/useMapFraming';
+import { BUTTON_ZOOM_STEP, LANDSCAPE_GRID, PORTRAIT_GRID } from './graph/constants';
 import { computeChronologicalLayout } from './graph/layout';
 import { computeLineage } from './graph/lineage';
 import { searchGraph } from './graph/search';
@@ -179,64 +171,25 @@ export default function AestheticsTree() {
       filteredNodes,
       graph.directedEdges,
       graph.peerEdges,
-      showUndated
+      showUndated,
+      panel.isSheet ? PORTRAIT_GRID : LANDSCAPE_GRID
     );
-  }, [filteredNodes, graph.directedEdges, graph.peerEdges, showUndated]);
+  }, [filteredNodes, graph.directedEdges, graph.peerEdges, showUndated, panel.isSheet]);
 
-  // Fit view to bounds
-  const fitToScreen = useCallback(
-    (animate = true) => {
-      const container = containerRef.current;
-      if (!container) return;
-      const rect = container.getBoundingClientRect();
-      const insets = computeViewportInsets(rect, panel);
-      const target = computeFitView(layout.bounds, rect, insets);
-
-      if (animate) {
-        setCameraTarget(cameraRef.current, target);
-      } else {
-        snapCamera(cameraRef.current, target);
-        if (zoomTextRef.current) {
-          zoomTextRef.current.textContent = `${Math.round(target.scale * 100)}%`;
-        }
-      }
-      clampCameraToBounds(cameraRef.current, layout.bounds, rect, insets);
-      dirtyRef.current = true;
-    },
-    [layout.bounds, panel]
-  );
-
-  // Smooth pan-to-node
-  const focusNode = useCallback(
-    (nodeId: string, autoSelect = true) => {
-      const targetNode = layout.positionedMap.get(nodeId);
-      if (autoSelect) {
-        onBeforeSelect();
-        setSelectedId(nodeId);
-      }
-      if (!targetNode || !containerRef.current) return;
-
-      const rect = containerRef.current.getBoundingClientRect();
-      // Focusing always selects the node, so the inspector's space is reserved.
-      const insets = computeViewportInsets(rect, panelAfterSelect);
-      const target = computeFocusView(
-        targetNode,
-        rect,
-        insets,
-        cameraRef.current.targetScale
-      );
-      setCameraTarget(cameraRef.current, target);
-      clampCameraToBounds(cameraRef.current, layout.bounds, rect, insets);
-      dirtyRef.current = true;
-    },
-    [layout.bounds, layout.positionedMap, onBeforeSelect, panelAfterSelect]
-  );
+  const { fitToScreen, frameNode } = useMapFraming({
+    containerRef,
+    zoomTextRef,
+    cameraRef,
+    dirtyRef,
+    layout,
+    selectedId,
+    panel,
+    panelAfterSelect,
+  });
 
   useEffect(() => {
     fitToScreen(false);
-  }, [rawDataset, focusLineageOnly, panel.isSheet]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useRevealSelection({ containerRef, cameraRef, dirtyRef, layout, selectedId, panel });
+  }, [rawDataset, focusLineageOnly]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Instant search results & search-matched lineage set for progressive-disclosure bypass
   const { searchResults, searchMatchSet } = useMemo(
@@ -253,6 +206,7 @@ export default function AestheticsTree() {
     showSubgenres,
     showChronological,
     showOverlaps,
+    compactDecades: panel.isSheet,
   });
   useEffect(() => {
     sceneRef.current = {
@@ -263,9 +217,19 @@ export default function AestheticsTree() {
       showSubgenres,
       showChronological,
       showOverlaps,
+      compactDecades: panel.isSheet,
     };
     dirtyRef.current = true;
-  }, [layout, selectedId, lineage, searchMatchSet, showSubgenres, showChronological, showOverlaps]);
+  }, [
+    layout,
+    selectedId,
+    lineage,
+    searchMatchSet,
+    showSubgenres,
+    showChronological,
+    showOverlaps,
+    panel.isSheet,
+  ]);
 
   useCanvasEngine({
     canvasRef,
@@ -284,6 +248,15 @@ export default function AestheticsTree() {
       setSelectedId(id);
     },
     [onBeforeSelect]
+  );
+
+  /** Selects a node and moves the map to it. */
+  const focusNode = useCallback(
+    (id: string) => {
+      selectNode(id);
+      frameNode(id);
+    },
+    [selectNode, frameNode]
   );
 
   const {
@@ -336,7 +309,7 @@ export default function AestheticsTree() {
       if (item.eraId === 'Undated') setShowUndated(true);
       if (item.degree === 0) setHideIsolated(false);
       setFocusLineageOnly(false);
-      setTimeout(() => focusNodeRef.current(item.id, true), 30);
+      setTimeout(() => focusNodeRef.current(item.id), 30);
     },
     [isTouch]
   );
@@ -424,7 +397,7 @@ export default function AestheticsTree() {
         onImageError={handleInspectorImageError}
         onSnapChange={setSnap}
         onClose={clearSelection}
-        onFocusNode={(id) => focusNode(id, true)}
+        onFocusNode={focusNode}
       />
 
       <Toast toast={toast} />
