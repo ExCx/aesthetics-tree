@@ -10,12 +10,13 @@ Most aesthetics resources are alphabetical lists. This one answers questions a l
 
 ## Features
 
-- **Chronological swimlanes** — one lane per decade (Pre-1900 through the 2020s, plus Undated), ordered left to right and colour-coded by era.
+- **Chronological swimlanes** — one lane per decade (Pre-1900 through the 2020s, plus Undated), stacked from oldest to newest and colour-coded by era.
 - **PageRank tiers** — the wiki's articles are ranked by graph centrality and split into four tiers. Important hubs stay visible when zoomed out; niche labels appear as you zoom in.
 - **Lineage spotlighting** — selecting an aesthetic highlights its ancestors, descendants and overlaps, with a depth slider.
 - **Instant fuzzy search** — typo-tolerant, across titles, motifs, platforms and origins, with a live results dropdown and lineage highlighting for every match. `Enter` selects the top result.
 - **Inspector drawer** — cover image, the article's lead paragraph (CC BY-SA), key motifs, colours, origin, platforms, year and tier, with a direct link to the wiki page.
 - **Canvas-native rendering** — pan, zoom, hover and thumbnails run on a dirty-flagged `requestAnimationFrame` loop with zero React re-renders during interaction, DPR-aware drawing, spatial-hash hit-testing and detail levels for dots, cards and images.
+- **Made for phones too** — details open in a sheet you can pull up or push down while the map stays usable above it, the map is reshaped so the whole timeline fits an upright screen, and pinch, flick and double-tap work as expected.
 - **Keyboard shortcuts** — `/` focuses search, `Escape` clears search then selection.
 - **Daily data refresh** — a scheduled GitHub Action re-scrapes the wiki and commits both JSON artifacts; a failed or anomalously small scrape never overwrites live data.
 
@@ -94,11 +95,11 @@ The summaries are a lookup only: they never enter the normalized graph, trigger 
 public/                  Committed data artifacts, favicon and _headers
 src/
 ├── AestheticsTree.tsx   Thin orchestrator: UI state, hooks, layout shell
-├── canvas/              Renderer, camera math, hit-testing, image cache
-├── components/          Top bar, filters, inspector, controls, overlays
+├── canvas/              Renderer, camera math, gestures, hit-testing, image cache
+├── components/          Top bar, filters, inspector, bottom sheet, controls, overlays
 ├── data/                Dataset normalization (both JSON formats)
 ├── graph/               Types, eras, tiering, lineage, search, layout
-└── hooks/               Dataset autoload + deferred summaries
+└── hooks/               Dataset autoload, panel and sheet behaviour
 aesthetics-scraper/      MediaWiki scraper, summary extraction, tiering
 wrangler.jsonc           Cloudflare Workers static-asset config
 ```
