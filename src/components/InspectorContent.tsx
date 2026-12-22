@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -8,6 +8,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { parseColourSwatches } from '../graph/colours';
+import { INSPECTOR_IMAGE_WIDTH, sizedImageUrl } from '../graph/images';
 import type { LineageSets, NormalizedNode } from '../graph/types';
 
 export interface InspectorImageProps {
@@ -16,18 +17,26 @@ export interface InspectorImageProps {
   onError: () => void;
 }
 
+/** Panel-sized picture, or the original where that fails. */
+function CoverPicture({ url, alt, onError }: { url: string; alt: string; onError: () => void }) {
+  const [useOriginal, setUseOriginal] = useState(false);
+  const sizedUrl = sizedImageUrl(url, INSPECTOR_IMAGE_WIDTH);
+  const canRetry = !useOriginal && sizedUrl !== url;
+  return (
+    <img
+      src={useOriginal ? url : sizedUrl}
+      alt={alt}
+      referrerPolicy="no-referrer"
+      onError={canRetry ? () => setUseOriginal(true) : onError}
+      className="w-full h-full object-cover object-center opacity-85"
+    />
+  );
+}
+
 /** Cover picture, or the era-tinted initials when there is none. */
 export function InspectorImage({ node, failed, onError }: InspectorImageProps) {
   if (node.image && !failed) {
-    return (
-      <img
-        src={node.image}
-        alt={node.label}
-        referrerPolicy="no-referrer"
-        onError={onError}
-        className="w-full h-full object-cover object-center opacity-85"
-      />
-    );
+    return <CoverPicture key={node.id} url={node.image} alt={node.label} onError={onError} />;
   }
   return (
     <div

@@ -39,7 +39,7 @@ export function TopBar({
   onSelectSearchResult,
 }: TopBarProps) {
   return (
-    <header className="absolute top-0 left-0 right-0 z-40 h-14 px-4 sheet:px-3 bg-[#090d16]/85 backdrop-blur-md border-b border-slate-800/80 flex items-center justify-between gap-3 sheet:gap-1">
+    <header className="absolute top-0 left-0 right-0 z-40 h-14 px-4 sheet:px-3 bg-[#090d16]/85 sheet:bg-[#090d16] short:bg-[#090d16] backdrop-blur-md sheet:backdrop-blur-none short:backdrop-blur-none border-b border-slate-800/80 flex items-center justify-between gap-3 sheet:gap-1">
       <div className="flex sheet:hidden items-center gap-3 min-w-0">
         <div className="flex items-center gap-2 shrink-0">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-fuchsia-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-fuchsia-500/20">
@@ -98,7 +98,7 @@ export function TopBar({
         </div>
 
         {searchFocused && searchQuery.trim() !== '' && (
-          <div className="absolute top-11 left-0 right-0 sheet:fixed sheet:top-14 sheet:inset-x-2 sheet:max-h-[45dvh] short:max-h-[60dvh] overscroll-contain bg-slate-900/95 backdrop-blur-xl border border-slate-700/90 rounded-xl shadow-2xl overflow-hidden z-50 max-h-80 overflow-y-auto">
+          <div className="absolute top-11 left-0 right-0 sheet:fixed sheet:top-14 sheet:inset-x-2 sheet:max-h-[45dvh] short:max-h-[60dvh] overscroll-contain bg-slate-900/95 backdrop-blur-xl sheet:backdrop-blur-none short:backdrop-blur-none border border-slate-700/90 rounded-xl shadow-2xl overflow-hidden z-50 max-h-80 overflow-y-auto">
             {searchResults.length === 0 ? (
               <div className="px-4 py-6 text-center text-xs text-slate-400">
                 No aesthetics matching "{searchQuery}"

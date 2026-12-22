@@ -28,7 +28,7 @@ export function MapControls({
   return (
     <div
       style={sheetIsOpen ? { bottom: SHEET_PEEK_HEIGHT + 12 } : undefined}
-      className={`absolute bottom-5 left-4 sheet:left-auto sheet:right-3 z-10 ${isCovered ? 'hidden' : 'flex'} items-center gap-1.5 bg-slate-900/90 backdrop-blur-md p-1.5 rounded-xl border border-slate-800 shadow-xl`}
+      className={`absolute bottom-5 left-4 sheet:left-auto sheet:right-3 z-10 ${isCovered ? 'hidden' : 'flex'} items-center gap-1.5 bg-slate-900/90 backdrop-blur-md sheet:backdrop-blur-none short:backdrop-blur-none p-1.5 rounded-xl border border-slate-800 shadow-xl`}
     >
       <button
         onClick={onZoomIn}

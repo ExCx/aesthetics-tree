@@ -38,7 +38,7 @@ export function Toast({ toast }: ToastProps) {
     <div
       // Phones: under the top bar and its search results, clear of the zoom
       // buttons and sheets.
-      className={`fixed bottom-5 right-5 sheet:top-16 sheet:bottom-auto sheet:right-3 short:top-16 short:bottom-auto z-50 sheet:z-30 short:z-30 pointer-events-none flex items-center gap-2.5 px-4 py-2.5 rounded-xl border shadow-2xl backdrop-blur-md text-xs font-medium transition-all ${
+      className={`fixed bottom-5 right-5 sheet:top-16 sheet:bottom-auto sheet:right-3 short:top-16 short:bottom-auto z-50 sheet:z-30 short:z-30 pointer-events-none flex items-center gap-2.5 px-4 py-2.5 rounded-xl border shadow-2xl backdrop-blur-md sheet:backdrop-blur-none short:backdrop-blur-none text-xs font-medium transition-all ${
         toast.type === 'error'
           ? 'bg-rose-950/90 border-rose-500/50 text-rose-200'
           : 'bg-slate-900/95 border-slate-700 text-slate-100'

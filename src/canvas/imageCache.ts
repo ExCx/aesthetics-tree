@@ -1,3 +1,4 @@
+import { THUMBNAIL_IMAGE_WIDTH, sizedImageUrl } from '../graph/images';
 import type { CachedImageEntry, ThumbnailLoader } from '../graph/types';
 
 export interface ThumbnailLoaderOptions {
@@ -15,6 +16,7 @@ export interface ThumbnailLoaderOptions {
  *   - `img.crossOrigin` must NEVER be set: Wikia's CDN fails CORS preflight,
  *     and canvas pixel readback is not used anywhere in this app.
  *
+ * Requests a thumbnail-sized version, or the original where that fails.
  * Never blocks: returns the image only once it is fully decoded.
  */
 export function createThumbnailLoader({
@@ -46,11 +48,18 @@ export function createThumbnailLoader({
       entry.status = 'loaded';
       onLoad?.();
     };
+    const thumbnailUrl = sizedImageUrl(url, THUMBNAIL_IMAGE_WIDTH);
+    let isOriginal = thumbnailUrl === url;
     img.onerror = () => {
+      if (!isOriginal) {
+        isOriginal = true;
+        img.src = url;
+        return;
+      }
       activeLoads = Math.max(0, activeLoads - 1);
       entry.status = 'error';
     };
-    img.src = url;
+    img.src = thumbnailUrl;
     return null;
   };
 }

@@ -129,7 +129,7 @@ function InspectorSide({
 }: InspectorDrawerProps) {
   return (
     <aside
-      className={`absolute top-14 right-0 bottom-0 z-20 w-[390px] short:w-[min(390px,45vw)] bg-slate-900/95 backdrop-blur-xl border-l border-slate-800/90 shadow-2xl flex flex-col transition-transform duration-300 ease-out ${
+      className={`absolute top-14 right-0 bottom-0 z-20 w-[390px] short:w-[min(390px,45vw)] bg-slate-900/95 backdrop-blur-xl short:backdrop-blur-none border-l border-slate-800/90 shadow-2xl flex flex-col transition-transform duration-300 ease-out ${
         node ? 'translate-x-0' : 'translate-x-full'
       }`}
     >
