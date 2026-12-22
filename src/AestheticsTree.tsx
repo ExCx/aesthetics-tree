@@ -297,6 +297,13 @@ export default function AestheticsTree() {
     onClearSelection: clearSelection,
   });
 
+  // Picking a hidden (undated/isolated) result changes the filters first, so the
+  // deferred focus below must use the relaid-out graph, not the one it closed over.
+  const focusNodeRef = useRef(focusNode);
+  useEffect(() => {
+    focusNodeRef.current = focusNode;
+  }, [focusNode]);
+
   const handleSelectSearchResult = useCallback(
     (item: NormalizedNode) => {
       setSearchQuery('');
@@ -308,9 +315,9 @@ export default function AestheticsTree() {
       if (item.eraId === 'Undated') setShowUndated(true);
       if (item.degree === 0) setHideIsolated(false);
       setFocusLineageOnly(false);
-      setTimeout(() => focusNode(item.id, true), 30);
+      setTimeout(() => focusNodeRef.current(item.id, true), 30);
     },
-    [focusNode]
+    []
   );
 
   const handleInspectorImageError = useCallback(() => {

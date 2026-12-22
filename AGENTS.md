@@ -33,6 +33,7 @@ This repository has two distinct parts:
 │   │   ├── tiering.ts                # getNodeTierAlpha + LOD thresholds + label release rules
 │   │   ├── colours.ts                # NAMED_COLORS + parseColourSwatches (inspector only)
 │   │   ├── lineage.ts                # computeLineage (ancestors / descendants / peers)
+│   │   ├── fuzzy.ts                  # Text folding + typo-tolerant word distance (search only)
 │   │   ├── search.ts                 # searchGraph (fuzzy label/motifs/platform/origin)
 │   │   └── layout.ts                 # Barycenter layout, subrows, text truncation, Path2D, spatial grid
 │   │
@@ -218,7 +219,7 @@ This applies to `canvas/imageCache.ts` and to the inspector `<img>` (`referrerPo
 Preserve all styling and interaction behaviour:
 - Tailwind v4 utility classes in `components/`; no CSS-in-JS, no new stylesheet.
 - Keyboard shortcuts (`/` focus search, `Escape` clears/handles search then selection).
-- Fuzzy search dropdown + search lineage spotlighting.
+- Fuzzy search dropdown + search lineage spotlighting. The dropdown is capped at 12 rows, but `searchMatchSet` holds **every** match (one- and two-letter queries highlight only the listed rows); `Enter` selects the first row. Typo matching is a fallback: it only runs on titles when no title contains the query, and on the other fields when nothing else matched.
 - Lineage depth slider (default **1** = direct roots/successors only; stops 2, 3, 4 and **All** = unlimited). `computeLineage` owns the BFS cap; never re-implement depth filtering in a draw call.
 - The lineage legend lives in the top bar, immediately left of the node counter. The collapsible filter body is height-bounded to `bottom-[5.5rem]` (clear of the zoom cluster) and scrolls internally. Keep `pointer-events-none` on the panel's full-height column so the empty area beside the toggle never blocks canvas panning.
 - Dataset is loaded from `public/` only: there is no built-in sample, no upload button, no drag & drop and no reset-to-sample. Do not re-introduce them.
