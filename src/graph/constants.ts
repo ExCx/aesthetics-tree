@@ -22,14 +22,30 @@ export const SPATIAL_CELL_SIZE = 256;
 // ---------------------------------------------------------------------------
 // Camera
 // ---------------------------------------------------------------------------
+/** Furthest zoom-out, unless the whole map needs less (see `computeMinScale`). */
 export const MIN_SCALE = 0.14;
 export const MAX_SCALE = 3.5;
 export const INITIAL_SCALE = 0.85;
 export const WHEEL_ZOOM_STEP = 1.16;
 export const BUTTON_ZOOM_STEP = 1.28;
 export const CAMERA_EASING = 0.24;
+/** Slower easing (per 60 Hz frame) of a map that keeps gliding after a flick. */
+export const GLIDE_EASING = 0.06;
+/** Release speed (px/ms) from which a pan glides on. */
+export const GLIDE_MIN_VELOCITY = 0.25;
+export const DOUBLE_TAP_ZOOM_STEP = 2;
+export const DOUBLE_TAP_MAX_MS = 300;
+export const DOUBLE_TAP_MAX_DISTANCE = 32;
+/** Finger travel (px) that still counts as a tap. */
+export const TOUCH_TAP_SLOP = 8;
+
+/** Reach (screen px) of a dot for the mouse and for a fingertip. */
+export const MOUSE_HIT_RADIUS = 12;
+export const TOUCH_HIT_RADIUS = 22;
+/** Extra reach (world units) around a card for touch: half the row gap. */
+export const TOUCH_CARD_PADDING = 9;
 export const FIT_MAX_SCALE = 1.05;
-export const FIT_MIN_SCALE = 0.14;
+
 export const FOCUS_MIN_SCALE = 0.95;
 export const FOCUS_MAX_SCALE = 1.35;
 

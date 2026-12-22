@@ -176,6 +176,8 @@ export interface CameraState {
   targetX: number;
   targetY: number;
   targetScale: number;
+  /** Coasting after a flick: eases more slowly than a deliberate camera move. */
+  gliding: boolean;
 }
 
 /** Resting positions of a bottom sheet. */
@@ -214,6 +216,15 @@ export type ThumbnailLoader = (url: string) => HTMLImageElement | null;
 /** Mutated in place so the draw loop can avoid redundant globalAlpha writes. */
 export interface AlphaState {
   current: number;
+}
+
+/** Screen area of a dot title drawn in the last frame. */
+export interface LabelBox {
+  node: PositionedNode;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
 }
 
 /** A node title queued for the inverse-zoom screen-space label pass. */

@@ -2,9 +2,9 @@ import {
   DRAWER_SHORT_FRACTION,
   DRAWER_WIDTH,
   FIT_MAX_SCALE,
-  FIT_MIN_SCALE,
   FOCUS_MAX_SCALE,
   FOCUS_MIN_SCALE,
+  GLIDE_EASING,
   HEADER_HEIGHT,
   INITIAL_SCALE,
   MAX_SCALE,
@@ -46,11 +46,11 @@ export interface PanLimits {
 }
 
 export function createCameraState(scale: number = INITIAL_SCALE): CameraState {
-  return { x: 0, y: 0, scale, targetX: 0, targetY: 0, targetScale: scale };
+  return { x: 0, y: 0, scale, targetX: 0, targetY: 0, targetScale: scale, gliding: false };
 }
 
-export function clampScale(scale: number): number {
-  return Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
+export function clampScale(scale: number, minScale: number): number {
+  return Math.max(minScale, Math.min(MAX_SCALE, scale));
 }
 
 /** Map area covered by the inspector, as a side drawer or a bottom sheet. */
@@ -82,6 +82,22 @@ export function availableViewport(
   };
 }
 
+/** Scale at which the whole graph fits the available area, unclamped. */
+function computeFitScale(bounds: LayoutBounds, availW: number, availH: number): number {
+  const graphW = Math.max(400, bounds.maxX - bounds.minX);
+  const graphH = Math.max(400, bounds.maxY - bounds.minY);
+  return Math.min(availW / graphW, availH / graphH) * 0.92;
+}
+
+/**
+ * Furthest zoom-out. Small screens may go below `MIN_SCALE`, but only until the
+ * whole map is visible.
+ */
+export function computeMinScale(bounds: LayoutBounds, viewport: ViewportSize): number {
+  const { availW, availH } = availableViewport(viewport, { right: 0, bottom: 0 });
+  return Math.min(MIN_SCALE, computeFitScale(bounds, availW, availH));
+}
+
 /** Scale + translation that frames the whole graph (animated fit-view). */
 export function computeFitView(
   bounds: LayoutBounds,
@@ -90,14 +106,9 @@ export function computeFitView(
 ): CameraTarget {
   const { availW, availH } = availableViewport(viewport, insets);
 
-  const graphW = Math.max(400, bounds.maxX - bounds.minX);
-  const graphH = Math.max(400, bounds.maxY - bounds.minY);
-
-  const scaleX = availW / graphW;
-  const scaleY = availH / graphH;
   const scale = Math.max(
-    FIT_MIN_SCALE,
-    Math.min(FIT_MAX_SCALE, Math.min(scaleX, scaleY) * 0.92)
+    computeMinScale(bounds, viewport),
+    Math.min(FIT_MAX_SCALE, computeFitScale(bounds, availW, availH))
   );
 
   const centerX = (bounds.minX + bounds.maxX) / 2;
@@ -165,9 +176,10 @@ export function zoomCameraAt(
   camera: CameraState,
   screenX: number,
   screenY: number,
-  factor: number
+  factor: number,
+  minScale: number
 ): void {
-  const newScale = clampScale(camera.targetScale * factor);
+  const newScale = clampScale(camera.targetScale * factor, minScale);
 
   const worldX = (screenX - camera.targetX) / camera.targetScale;
   const worldY = (screenY - camera.targetY) / camera.targetScale;
@@ -175,6 +187,24 @@ export function zoomCameraAt(
   camera.targetScale = newScale;
   camera.targetX = screenX - worldX * newScale;
   camera.targetY = screenY - worldY * newScale;
+  camera.gliding = false;
+}
+
+/** Freezes the camera where it currently is, ending any animation. */
+export function stopCamera(camera: CameraState): void {
+  camera.targetX = camera.x;
+  camera.targetY = camera.y;
+  camera.targetScale = camera.scale;
+  camera.gliding = false;
+}
+
+/** Lets the map coast after a flick released at `vx`, `vy` screen px/ms. */
+export function glideCamera(camera: CameraState, vx: number, vy: number): void {
+  // Distance at which the first eased frame moves exactly as fast as the finger.
+  const reach = 1000 / 60 / GLIDE_EASING;
+  camera.targetX = camera.x + vx * reach;
+  camera.targetY = camera.y + vy * reach;
+  camera.gliding = true;
 }
 
 /** Applies a computed target, keeping the eased current values untouched. */
@@ -182,6 +212,7 @@ export function setCameraTarget(camera: CameraState, target: CameraTarget): void
   camera.targetX = target.x;
   camera.targetY = target.y;
   camera.targetScale = target.scale;
+  camera.gliding = false;
 }
 
 /** Snaps the camera (used on initial fit, where no easing should occur). */
@@ -192,6 +223,7 @@ export function snapCamera(camera: CameraState, target: CameraTarget): void {
   camera.targetX = target.x;
   camera.targetY = target.y;
   camera.targetScale = target.scale;
+  camera.gliding = false;
 }
 
 /**

@@ -8,6 +8,7 @@ import { DOT_MODE_MAX_ZOOM, THUMBNAIL_MIN_ZOOM } from '../graph/tiering';
 import type {
   AlphaState,
   CameraState,
+  LabelBox,
   SceneState,
   ThumbnailLoader,
 } from '../graph/types';
@@ -35,7 +36,8 @@ export interface RenderSceneArgs {
  *   4. inverse-zoom dot titles (screen space)
  *   5. sticky decade badges (screen space)
  *
- * Must stay allocation-light and free of `measureText`.
+ * Must stay allocation-light and free of `measureText`. Returns the screen
+ * areas of the dot titles it drew.
  */
 export function renderScene({
   ctx,
@@ -45,7 +47,7 @@ export function renderScene({
   scene,
   hoveredId,
   loadThumbnail,
-}: RenderSceneArgs): void {
+}: RenderSceneArgs): LabelBox[] {
   const k = Number.isFinite(camera.scale) && camera.scale > 0 ? camera.scale : 0.85;
   const camX = Number.isFinite(camera.x) ? camera.x : 0;
   const camY = Number.isFinite(camera.y) ? camera.y : 0;
@@ -146,8 +148,9 @@ export function renderScene({
   ctx.globalAlpha = 1;
 
   // 4) Inverse-zoom readable node titles above dots (screen space)
+  let labelBoxes: LabelBox[] = [];
   if (isDotMode && labelCandidates.length > 0) {
-    drawDotLabels({
+    labelBoxes = drawDotLabels({
       ctx,
       width,
       height,
@@ -167,4 +170,6 @@ export function renderScene({
     camY,
     swimlanes: layout.swimlanes,
   });
+
+  return labelBoxes;
 }

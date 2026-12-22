@@ -19,6 +19,7 @@ import { searchGraph } from './graph/search';
 import type {
   CameraState,
   DragState,
+  LabelBox,
   NormalizedGraph,
   NormalizedNode,
   SceneState,
@@ -86,6 +87,7 @@ export default function AestheticsTree() {
   const cameraRef = useRef<CameraState>(createCameraState());
   const dirtyRef = useRef<boolean>(true);
   const hoveredIdRef = useRef<string | null>(null);
+  const labelBoxesRef = useRef<LabelBox[]>([]);
 
   const dragStateRef = useRef<DragState>({
     active: false,
@@ -273,6 +275,7 @@ export default function AestheticsTree() {
     hoveredIdRef,
     zoomTextRef,
     sceneRef,
+    labelBoxesRef,
   });
 
   const selectNode = useCallback(
@@ -291,6 +294,7 @@ export default function AestheticsTree() {
     handleTouchStart,
     handleTouchMove,
     handleTouchEnd,
+    handleTouchCancel,
     stepZoom,
   } = useCanvasInteractions({
     canvasRef,
@@ -301,6 +305,7 @@ export default function AestheticsTree() {
     dirtyRef,
     hoveredIdRef,
     dragStateRef,
+    labelBoxesRef,
     layout,
     panel,
     selectedId,
@@ -357,6 +362,7 @@ export default function AestheticsTree() {
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchCancel}
         className="block w-full h-full touch-none cursor-grab"
       />
 

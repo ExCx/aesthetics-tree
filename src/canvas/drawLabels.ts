@@ -4,7 +4,7 @@ import {
   LANE_COUNT_FONT,
   LANE_LABEL_FONT,
 } from '../graph/constants';
-import type { LabelCandidate, Swimlane } from '../graph/types';
+import type { LabelBox, LabelCandidate, Swimlane } from '../graph/types';
 import { drawRoundedRect } from './primitives';
 
 export interface DotLabelArgs {
@@ -23,7 +23,8 @@ export interface DotLabelArgs {
  *
  * Kept out of the world transform so typography stays crisp and font sizes are
  * zoom-independent. Truncation is char-based (using the pre-measured
- * `labelWidth`), so this pass never calls `measureText`.
+ * `labelWidth`), so this pass never calls `measureText`. Returns the drawn
+ * boxes so touch can treat a title as part of its node.
  */
 export function drawDotLabels({
   ctx,
@@ -34,8 +35,8 @@ export function drawDotLabels({
   camY,
   hasSelection,
   candidates,
-}: DotLabelArgs): void {
-  if (candidates.length === 0) return;
+}: DotLabelArgs): LabelBox[] {
+  if (candidates.length === 0) return [];
 
   candidates.sort((a, b) => {
     const scoreA =
@@ -59,12 +60,7 @@ export function drawDotLabels({
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  const placedScreenBoxes: Array<{
-    left: number;
-    right: number;
-    top: number;
-    bottom: number;
-  }> = [];
+  const placedScreenBoxes: LabelBox[] = [];
 
   for (let i = 0; i < candidates.length; i++) {
     const item = candidates[i];
@@ -103,6 +99,7 @@ export function drawDotLabels({
       );
     if (collides) continue;
     placedScreenBoxes.push({
+      node: item.node,
       left: boxLeft,
       right: boxRight,
       top: boxTop,
@@ -144,6 +141,7 @@ export function drawDotLabels({
     ctx.fillText(labelText, screenX, boxTop + pillH / 2 + 0.5);
   }
   ctx.globalAlpha = 1;
+  return placedScreenBoxes;
 }
 
 export interface DecadeBadgeArgs {
