@@ -66,12 +66,20 @@ export function TopBar({
               if (searchResults.length > 0) onSelectSearchResult(searchResults[0]);
             }}
             placeholder="Search aesthetics, motifs, platforms... ( / )"
-            className="w-full h-9 pl-9 pr-8 rounded-lg bg-slate-900/95 border border-slate-700/80 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-fuchsia-500/70 focus:ring-2 focus:ring-fuchsia-500/20 transition-all"
+            aria-label="Search aesthetics"
+            enterKeyHint="search"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            // Below 16px, iOS zooms the page in when the field gets focus.
+            className="w-full h-9 pointer-coarse:h-10 pl-9 pr-8 rounded-lg bg-slate-900/95 border border-slate-700/80 text-xs sm:text-sm pointer-coarse:text-base text-slate-100 placeholder-slate-500 focus:outline-none focus:border-fuchsia-500/70 focus:ring-2 focus:ring-fuchsia-500/20 transition-all"
           />
           {searchQuery && (
             <button
               onClick={onClearSearch}
-              className="absolute right-2.5 text-slate-500 hover:text-slate-200"
+              aria-label="Clear search"
+              className="absolute right-2.5 pointer-coarse:right-0 pointer-coarse:p-3 text-slate-500 hover:text-slate-200"
             >
               <X size={14} />
             </button>

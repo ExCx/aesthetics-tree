@@ -6,9 +6,10 @@ import type {
   DragState,
   LayoutResult,
   LineageSets,
+  PanelState,
   PositionedNode,
 } from '../graph/types';
-import { clampCameraToBounds, zoomCameraAt } from './camera';
+import { clampCameraToBounds, computeViewportInsets, zoomCameraAt } from './camera';
 import { findNodeAtScreenPos } from './hitTest';
 
 export interface UseCanvasInteractionsArgs {
@@ -21,6 +22,7 @@ export interface UseCanvasInteractionsArgs {
   hoveredIdRef: RefObject<string | null>;
   dragStateRef: RefObject<DragState>;
   layout: LayoutResult;
+  panel: PanelState;
   selectedId: string | null;
   lineage: LineageSets;
   searchMatchSet: Set<string>;
@@ -56,6 +58,7 @@ export function useCanvasInteractions({
   hoveredIdRef,
   dragStateRef,
   layout,
+  panel,
   selectedId,
   lineage,
   searchMatchSet,
@@ -73,10 +76,10 @@ export function useCanvasInteractions({
     clampCameraToBounds(
       cameraRef.current,
       bounds,
-      { width: rect.width, height: rect.height },
-      Boolean(selectedId)
+      rect,
+      computeViewportInsets(rect, panel)
     );
-  }, [containerRef, cameraRef, bounds, selectedId]);
+  }, [containerRef, cameraRef, bounds, panel]);
 
   const hitTest = useCallback(
     (clientX: number, clientY: number): PositionedNode | null => {

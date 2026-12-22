@@ -4,6 +4,7 @@ import {
   clampCameraToBounds,
   computeFitView,
   computeFocusView,
+  computeViewportInsets,
   createCameraState,
   setCameraTarget,
   snapCamera,
@@ -19,6 +20,7 @@ import type {
   DragState,
   NormalizedGraph,
   NormalizedNode,
+  PanelState,
   SceneState,
   ToastState,
 } from './graph/types';
@@ -166,13 +168,19 @@ export default function AestheticsTree() {
     );
   }, [filteredNodes, graph.directedEdges, graph.peerEdges, showUndated]);
 
+  const panel = useMemo<PanelState>(
+    () => ({ open: Boolean(selectedId), isSheet: false, snap: 'half' }),
+    [selectedId]
+  );
+
   // Fit view to bounds
   const fitToScreen = useCallback(
     (animate = true) => {
       const container = containerRef.current;
       if (!container) return;
       const rect = container.getBoundingClientRect();
-      const target = computeFitView(layout.bounds, rect, Boolean(selectedId));
+      const insets = computeViewportInsets(rect, panel);
+      const target = computeFitView(layout.bounds, rect, insets);
 
       if (animate) {
         setCameraTarget(cameraRef.current, target);
@@ -182,15 +190,10 @@ export default function AestheticsTree() {
           zoomTextRef.current.textContent = `${Math.round(target.scale * 100)}%`;
         }
       }
-      clampCameraToBounds(
-        cameraRef.current,
-        layout.bounds,
-        { width: rect.width, height: rect.height },
-        Boolean(selectedId)
-      );
+      clampCameraToBounds(cameraRef.current, layout.bounds, rect, insets);
       dirtyRef.current = true;
     },
-    [layout.bounds, selectedId]
+    [layout.bounds, panel]
   );
 
   // Smooth pan-to-node
@@ -201,22 +204,19 @@ export default function AestheticsTree() {
       if (!targetNode || !containerRef.current) return;
 
       const rect = containerRef.current.getBoundingClientRect();
+      // Focusing always selects the node, so the inspector's space is reserved.
+      const insets = computeViewportInsets(rect, { ...panel, open: true });
       const target = computeFocusView(
         targetNode,
         rect,
+        insets,
         cameraRef.current.targetScale
       );
       setCameraTarget(cameraRef.current, target);
-      // Focusing always selects the node, so the drawer width is reserved.
-      clampCameraToBounds(
-        cameraRef.current,
-        layout.bounds,
-        { width: rect.width, height: rect.height },
-        true
-      );
+      clampCameraToBounds(cameraRef.current, layout.bounds, rect, insets);
       dirtyRef.current = true;
     },
-    [layout.bounds, layout.positionedMap]
+    [layout.bounds, layout.positionedMap, panel]
   );
 
   useEffect(() => {
@@ -290,6 +290,7 @@ export default function AestheticsTree() {
     hoveredIdRef,
     dragStateRef,
     layout,
+    panel,
     selectedId,
     lineage,
     searchMatchSet,
@@ -329,7 +330,7 @@ export default function AestheticsTree() {
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-screen bg-[#090d16] text-slate-100 overflow-hidden select-none font-sans"
+      className="relative w-full h-dvh bg-[#090d16] text-slate-100 overflow-hidden select-none font-sans"
     >
       {/* Interactive HTML5 Canvas */}
       <canvas

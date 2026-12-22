@@ -178,6 +178,17 @@ export interface CameraState {
   targetScale: number;
 }
 
+/** Resting positions of a bottom sheet. */
+export type SheetSnap = 'peek' | 'half' | 'full';
+
+/** What currently covers part of the map; decides the usable viewport. */
+export interface PanelState {
+  open: boolean;
+  /** Bottom sheet (upright phones) instead of the right-hand drawer. */
+  isSheet: boolean;
+  snap: SheetSnap;
+}
+
 export interface DragState {
   active: boolean;
   moved: boolean;

@@ -41,10 +41,26 @@ export const HEADER_HEIGHT = 56;
  * making it impossible to drag the map into a fully blank screen.
  */
 export const PAN_MIN_VISIBLE_FRACTION = 0.5;
-/** Width of the right-hand inspector drawer on desktop. */
+/** Map width reserved for the right-hand inspector drawer. */
 export const DRAWER_WIDTH = 380;
-/** Viewport width above which the drawer offset is applied. */
-export const DRAWER_BREAKPOINT = 768;
+/** Viewports at most this tall (phones held sideways) get a narrower drawer. */
+export const SHORT_VIEWPORT_HEIGHT = 500;
+/** Drawer share of the width on those short viewports. */
+export const DRAWER_SHORT_FRACTION = 0.45;
+
+// ---------------------------------------------------------------------------
+// Bottom sheet (phones held upright)
+// ---------------------------------------------------------------------------
+/** Panels are bottom sheets when this matches. Mirrors `sheet:` in index.css. */
+export const SHEET_MEDIA_QUERY =
+  '(max-width: 639px), (max-width: 767px) and (orientation: portrait)';
+/** Visible height of a lowered sheet: handle, title and relation counts. */
+export const SHEET_PEEK_HEIGHT = 96;
+export const SHEET_HALF_FRACTION = 0.5;
+/** Gap between the header and a fully raised sheet. */
+export const SHEET_TOP_GAP = 8;
+/** Distance a selected node keeps from the edge of the visible map area. */
+export const REVEAL_MARGIN = 40;
 
 // ---------------------------------------------------------------------------
 // Typography (fonts are assigned far more often than labels are measured)
