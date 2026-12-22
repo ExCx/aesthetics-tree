@@ -59,6 +59,10 @@ export const SHEET_PEEK_HEIGHT = 96;
 export const SHEET_HALF_FRACTION = 0.5;
 /** Gap between the header and a fully raised sheet. */
 export const SHEET_TOP_GAP = 8;
+/** Vertical px before a touch on the sheet's header becomes a drag. */
+export const SHEET_DRAG_THRESHOLD = 6;
+/** Release speed (px/ms) from which a drag counts as a flick. */
+export const SHEET_FLICK_VELOCITY = 0.4;
 /** Distance a selected node keeps from the edge of the visible map area. */
 export const REVEAL_MARGIN = 40;
 

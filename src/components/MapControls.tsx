@@ -1,22 +1,35 @@
 import type { RefObject } from 'react';
 import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
+import { SHEET_PEEK_HEIGHT } from '../graph/constants';
+import type { PanelState } from '../graph/types';
 
 export interface MapControlsProps {
   zoomTextRef: RefObject<HTMLSpanElement | null>;
+  panel: PanelState;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onFitView: () => void;
 }
 
-/** Bottom-left zoom / fit-view cluster. The readout is updated imperatively. */
+/**
+ * Zoom / fit-view cluster: bottom left, or bottom right in thumb reach on
+ * upright phones, where it rides on a lowered sheet and yields to a raised one.
+ * The readout is updated imperatively.
+ */
 export function MapControls({
   zoomTextRef,
+  panel,
   onZoomIn,
   onZoomOut,
   onFitView,
 }: MapControlsProps) {
+  const sheetIsOpen = panel.isSheet && panel.open;
+  const isCovered = sheetIsOpen && panel.snap !== 'peek';
   return (
-    <div className="absolute bottom-5 left-4 z-20 flex items-center gap-1.5 bg-slate-900/90 backdrop-blur-md p-1.5 rounded-xl border border-slate-800 shadow-xl">
+    <div
+      style={sheetIsOpen ? { bottom: SHEET_PEEK_HEIGHT + 12 } : undefined}
+      className={`absolute bottom-5 left-4 sheet:left-auto sheet:right-3 z-10 ${isCovered ? 'hidden' : 'flex'} items-center gap-1.5 bg-slate-900/90 backdrop-blur-md p-1.5 rounded-xl border border-slate-800 shadow-xl`}
+    >
       <button
         onClick={onZoomIn}
         className="p-2 pointer-coarse:p-3.5 hover:bg-slate-800 rounded-lg text-slate-300 hover:text-white transition-colors"

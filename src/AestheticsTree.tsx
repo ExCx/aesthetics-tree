@@ -11,6 +11,7 @@ import {
 } from './canvas/camera';
 import { useCanvasEngine } from './canvas/useCanvasEngine';
 import { useCanvasInteractions } from './canvas/useCanvasInteractions';
+import { useRevealSelection } from './canvas/useRevealSelection';
 import { BUTTON_ZOOM_STEP } from './graph/constants';
 import { computeChronologicalLayout } from './graph/layout';
 import { computeLineage } from './graph/lineage';
@@ -20,11 +21,12 @@ import type {
   DragState,
   NormalizedGraph,
   NormalizedNode,
-  PanelState,
   SceneState,
   ToastState,
 } from './graph/types';
 import { useDatasetSource } from './hooks/useDatasetSource';
+import { useMediaQuery } from './hooks/useMediaQuery';
+import { usePanels } from './hooks/usePanels';
 import { FilterPanel } from './components/FilterPanel';
 import { InspectorDrawer } from './components/InspectorDrawer';
 import { MapControls } from './components/MapControls';
@@ -51,7 +53,21 @@ export default function AestheticsTree() {
   const [showSubgenres, setShowSubgenres] = useState<boolean>(true);
   const [showChronological, setShowChronological] = useState<boolean>(true);
   const [showOverlaps, setShowOverlaps] = useState<boolean>(false);
-  const [showFilterPanel, setShowFilterPanel] = useState<boolean>(false);
+
+  const clearSelection = useCallback(() => {
+    setSelectedId(null);
+    setFocusLineageOnly(false);
+  }, []);
+  const {
+    panel,
+    panelAfterSelect,
+    onBeforeSelect,
+    setSnap,
+    showFilters,
+    setShowFilters,
+    closeTopPanel,
+  } = usePanels({ hasSelection: selectedId !== null, clearSelection });
+  const isTouch = useMediaQuery('(pointer: coarse)');
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [searchFocused, setSearchFocused] = useState<boolean>(false);
@@ -124,15 +140,12 @@ export default function AestheticsTree() {
           setSearchFocused(false);
           searchInputRef.current?.blur();
         }
-        if (searchQuery.trim() === '') {
-          setSelectedId(null);
-          setFocusLineageOnly(false);
-        }
+        if (searchQuery.trim() === '') clearSelection();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [searchFocused, searchQuery]);
+  }, [searchFocused, searchQuery, clearSelection]);
 
   // Normalize full graph
   const graph = useMemo(() => normalizeGraphDataset(rawDataset), [rawDataset]);
@@ -168,11 +181,6 @@ export default function AestheticsTree() {
     );
   }, [filteredNodes, graph.directedEdges, graph.peerEdges, showUndated]);
 
-  const panel = useMemo<PanelState>(
-    () => ({ open: Boolean(selectedId), isSheet: false, snap: 'half' }),
-    [selectedId]
-  );
-
   // Fit view to bounds
   const fitToScreen = useCallback(
     (animate = true) => {
@@ -200,12 +208,15 @@ export default function AestheticsTree() {
   const focusNode = useCallback(
     (nodeId: string, autoSelect = true) => {
       const targetNode = layout.positionedMap.get(nodeId);
-      if (autoSelect) setSelectedId(nodeId);
+      if (autoSelect) {
+        onBeforeSelect();
+        setSelectedId(nodeId);
+      }
       if (!targetNode || !containerRef.current) return;
 
       const rect = containerRef.current.getBoundingClientRect();
       // Focusing always selects the node, so the inspector's space is reserved.
-      const insets = computeViewportInsets(rect, { ...panel, open: true });
+      const insets = computeViewportInsets(rect, panelAfterSelect);
       const target = computeFocusView(
         targetNode,
         rect,
@@ -216,12 +227,14 @@ export default function AestheticsTree() {
       clampCameraToBounds(cameraRef.current, layout.bounds, rect, insets);
       dirtyRef.current = true;
     },
-    [layout.bounds, layout.positionedMap, panel]
+    [layout.bounds, layout.positionedMap, onBeforeSelect, panelAfterSelect]
   );
 
   useEffect(() => {
     fitToScreen(false);
-  }, [rawDataset, focusLineageOnly]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rawDataset, focusLineageOnly, panel.isSheet]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useRevealSelection({ containerRef, cameraRef, dirtyRef, layout, selectedId, panel });
 
   // Instant search results & search-matched lineage set for progressive-disclosure bypass
   const { searchResults, searchMatchSet } = useMemo(
@@ -262,14 +275,13 @@ export default function AestheticsTree() {
     sceneRef,
   });
 
-  const selectNode = useCallback((id: string) => {
-    setSelectedId(id);
-  }, []);
-
-  const clearSelection = useCallback(() => {
-    setSelectedId(null);
-    setFocusLineageOnly(false);
-  }, []);
+  const selectNode = useCallback(
+    (id: string) => {
+      onBeforeSelect();
+      setSelectedId(id);
+    },
+    [onBeforeSelect]
+  );
 
   const {
     handlePointerDown,
@@ -295,7 +307,8 @@ export default function AestheticsTree() {
     lineage,
     searchMatchSet,
     onSelectNode: selectNode,
-    onClearSelection: clearSelection,
+    // A tap on the empty map also dismisses the filter sheet first.
+    onClearSelection: closeTopPanel,
   });
 
   // Picking a hidden (undated/isolated) result changes the filters first, so the
@@ -312,13 +325,15 @@ export default function AestheticsTree() {
       // DOM focus and `onFocus` will not fire again. Do not clear `searchFocused`
       // here: the empty query already hides the dropdown, and leaving the flag
       // true is what lets the next keystroke show results again.
-      searchInputRef.current?.focus();
+      // On touch, drop focus instead so the keyboard uncovers the result.
+      if (isTouch) searchInputRef.current?.blur();
+      else searchInputRef.current?.focus();
       if (item.eraId === 'Undated') setShowUndated(true);
       if (item.degree === 0) setHideIsolated(false);
       setFocusLineageOnly(false);
       setTimeout(() => focusNodeRef.current(item.id, true), 30);
     },
-    []
+    [isTouch]
   );
 
   const handleInspectorImageError = useCallback(() => {
@@ -352,6 +367,9 @@ export default function AestheticsTree() {
         searchFocused={searchFocused}
         searchResults={searchResults}
         searchInputRef={searchInputRef}
+        isSheet={panel.isSheet}
+        filtersOpen={showFilters}
+        onToggleFilters={() => setShowFilters((v) => !v)}
         onSearchFocus={() => setSearchFocused(true)}
         onSearchBlur={() => setSearchFocused(false)}
         onSearchChange={setSearchQuery}
@@ -360,8 +378,9 @@ export default function AestheticsTree() {
       />
 
       <FilterPanel
-        isOpen={showFilterPanel}
-        onToggle={() => setShowFilterPanel((v) => !v)}
+        isOpen={showFilters}
+        isSheet={panel.isSheet}
+        onToggle={() => setShowFilters((v) => !v)}
         hasSelection={Boolean(selectedNode)}
         focusLineageOnly={focusLineageOnly}
         onToggleFocusLineage={() => setFocusLineageOnly((v) => !v)}
@@ -381,6 +400,7 @@ export default function AestheticsTree() {
 
       <MapControls
         zoomTextRef={zoomTextRef}
+        panel={panel}
         onZoomIn={() => stepZoom(BUTTON_ZOOM_STEP)}
         onZoomOut={() => stepZoom(1 / BUTTON_ZOOM_STEP)}
         onFitView={() => fitToScreen(true)}
@@ -393,8 +413,10 @@ export default function AestheticsTree() {
         nodeMap={graph.nodeMap}
         lineage={lineage}
         summary={selectedNode ? summaries[selectedNode.id] : undefined}
+        panel={panel}
         imageFailed={imgError}
         onImageError={handleInspectorImageError}
+        onSnapChange={setSnap}
         onClose={clearSelection}
         onFocusNode={(id) => focusNode(id, true)}
       />
