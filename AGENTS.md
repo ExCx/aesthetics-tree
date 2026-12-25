@@ -169,6 +169,7 @@ A flat `{ "<node id>": "<lead paragraph>" }` map, written by the same scraper ru
 ### Deployment (Cloudflare Workers Static Assets)
 - `wrangler.jsonc` is the source of truth: `assets.directory` is `./dist`, with SPA not-found handling. There is no `main` script; every request is a free static-asset request.
 - Workers Builds: production branch `master`, build command `npm run build`, deploy command `npx wrangler deploy`, build variable `NODE_VERSION=22`.
+- Every other branch is built as a preview with `npx wrangler preview`, which fails unless `wrangler.jsonc` has a `previews` block. It stays empty: assets are read from the top level. Preview builds do not get the production build variables, so they use Cloudflare's default Node version.
 - `public/_headers` sets immutable caching for `/assets/*`, 5-minute revalidation for the root JSON artifacts, and baseline security headers.
 - Do not add `@cloudflare/vite-plugin`: it relocates the client build to `dist/client` and generates its own Wrangler config.
 
