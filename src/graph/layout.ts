@@ -2,7 +2,6 @@ import { ERA_BUCKETS } from './eras';
 import {
   ERA_PADDING_Y,
   H_GAP,
-  MAX_COLS_PER_SUBROW,
   NODE_H,
   NODE_W,
   SPATIAL_CELL_SIZE,
@@ -12,6 +11,7 @@ import type {
   BezierGeometry,
   GraphEdge,
   LayoutEdge,
+  LayoutGrid,
   LayoutResult,
   NormalizedNode,
   PositionedNode,
@@ -99,7 +99,8 @@ export function computeChronologicalLayout(
   visibleNodes: NormalizedNode[],
   directedEdges: GraphEdge[],
   peerEdges: GraphEdge[],
-  showUndated: boolean
+  showUndated: boolean,
+  { columns, sideMargin }: LayoutGrid
 ): LayoutResult {
   const activeSet = new Set(visibleNodes.map((n) => n.id));
   const buckets = new Map<string, NormalizedNode[]>();
@@ -208,7 +209,7 @@ export function computeChronologicalLayout(
     const list = buckets.get(era.id) || [];
     const count = list.length;
 
-    const numSubRows = Math.max(1, Math.ceil(count / MAX_COLS_PER_SUBROW));
+    const numSubRows = Math.max(1, Math.ceil(count / columns));
     const bandHeight = Math.max(116, numSubRows * SUBROW_H + ERA_PADDING_Y * 2);
     const bandTop = currentY;
     const bandBottom = currentY + bandHeight;
@@ -380,8 +381,8 @@ export function computeChronologicalLayout(
     layoutPeerEdges,
     swimlanes,
     bounds: {
-      minX: minX - 180,
-      maxX: maxX + 180,
+      minX: minX - sideMargin,
+      maxX: maxX + sideMargin,
       minY: 40,
       maxY: currentY + 80,
     },

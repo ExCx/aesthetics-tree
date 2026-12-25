@@ -28,35 +28,47 @@ This repository has two distinct parts:
 │   │
 │   ├── graph/
 │   │   ├── types.ts                  # LEAF: all shared Raw/Normalized/Layout/Camera/Scene types
-│   │   ├── constants.ts              # Layout geometry, camera limits, fonts, canvas palette
+│   │   ├── constants.ts              # Layout grids, camera/touch/sheet limits, fonts, canvas palette
 │   │   ├── eras.ts                   # ERA_BUCKETS, ERA_COLOR_MAP, getEraBucketId
 │   │   ├── tiering.ts                # getNodeTierAlpha + LOD thresholds + label release rules
 │   │   ├── colours.ts                # NAMED_COLORS + parseColourSwatches (inspector only)
 │   │   ├── lineage.ts                # computeLineage (ancestors / descendants / peers)
+│   │   ├── fuzzy.ts                  # Text folding + typo-tolerant word distance (search only)
+│   │   ├── images.ts                 # Sized Wikia picture addresses (thumbnail / inspector)
+│   │   ├── sheet.ts                  # Bottom-sheet heights and snap rules (pure)
 │   │   ├── search.ts                 # searchGraph (fuzzy label/motifs/platform/origin)
 │   │   └── layout.ts                 # Barycenter layout, subrows, text truncation, Path2D, spatial grid
 │   │
 │   ├── canvas/
 │   │   ├── primitives.ts             # drawRoundedRect + setAlpha
-│   │   ├── camera.ts                 # Pure camera math: fit/focus/zoom-at-point/clamp
+│   │   ├── camera.ts                 # Pure camera math: insets/fit/focus/reveal/zoom/glide/clamp
 │   │   ├── hitTest.ts                # O(1) spatial-hash pointer hit-testing
 │   │   ├── imageCache.ts             # Lazy Wikia thumbnail loader (referrerPolicy only)
 │   │   ├── drawEdges.ts              # Active lineage/hover/search Path2D batches
 │   │   ├── drawNodes.ts              # Dot mode + pill-card mode + thumbnails
-│   │   ├── drawLabels.ts             # Inverse-zoom dot titles + sticky decade badges
+│   │   ├── drawLabels.ts             # Inverse-zoom dot titles + sticky decade badges (full or compact)
 │   │   ├── renderScene.ts            # One frame: clear, lanes, edges, nodes, labels, badges
 │   │   ├── useCanvasEngine.ts        # ResizeObserver + DPR + dirty-flagged RAF loop (mounted once)
-│   │   └── useCanvasInteractions.ts  # Wheel/drag/click/touch/pinch + imperative tooltip
+│   │   ├── useCanvasInteractions.ts  # Wheel/drag/click + imperative tooltip; mounts the touch layer
+│   │   ├── useTouchGestures.ts       # Pan + glide, pinch, tap, double-tap
+│   │   └── useMapFraming.ts          # The app's own camera moves: fit, go to node, reveal, rotate
 │   │
 │   ├── hooks/
-│   │   └── useDatasetSource.ts       # public/ autoload (graph, then lead summaries)
+│   │   ├── useDatasetSource.ts       # public/ autoload (graph, then lead summaries)
+│   │   ├── useMediaQuery.ts          # matchMedia as React state
+│   │   ├── usePanels.ts              # Inspector + filters: open state, sheet or side panel
+│   │   ├── useSheetDrag.ts           # Imperative sheet dragging
+│   │   └── useBackToClose.ts         # Browser Back closes the open sheet
 │   │
 │   └── components/
 │       ├── TopBar.tsx                # Header, search field + results dropdown, node counter
-│       ├── FilterPanel.tsx           # Scrollable filter body + collapse toggle
-│       ├── LineageLegend.tsx         # Always-visible legend, top bar beside the node counter
+│       ├── BottomSheet.tsx           # Draggable panel used by both shells below on upright phones
+│       ├── FilterPanel.tsx           # Filter shells: floating panel or sheet
+│       ├── FilterControls.tsx        # The filter form itself, shared by both shells
+│       ├── LineageLegend.tsx         # Colour key: top bar from 1024px, among the filters below that
 │       ├── MapControls.tsx           # Zoom in/out + zoom readout + fit view
-│       ├── InspectorDrawer.tsx       # Right slide-over inspector (lead paragraph + fields)
+│       ├── InspectorDrawer.tsx       # Inspector shells: right drawer or sheet
+│       ├── InspectorContent.tsx      # Inspector parts shared by both shells
 │       └── Overlays.tsx              # HoverTooltip + Toast
 │
 └── aesthetics-scraper/
@@ -74,7 +86,9 @@ This repository has two distinct parts:
 | A new dataset field or edge type | `graph/types.ts` + `data/normalizeGraph.ts` |
 | A new searchable field | `graph/search.ts` |
 | A new zoom/LOD threshold | `graph/tiering.ts` (never inline in a draw call) |
-| A new camera movement | `canvas/camera.ts` (pure), then call it from a hook |
+| A new camera movement | `canvas/camera.ts` (pure), then call it from a hook (`useMapFraming` if the app starts it) |
+| A new touch gesture | `canvas/useTouchGestures.ts` |
+| A new inspector section or filter | `components/InspectorContent.tsx` / `FilterControls.tsx`, so both shells get it |
 | A new panel/button/drawer section | `components/` |
 | Prose/annotation loaded beside the data | new artifact + `useDatasetSource.ts`, consumed as a lookup (never merged into `NormalizedGraph`) |
 | New UI state | `AestheticsTree.tsx` — and only if it is low-frequency |
@@ -155,6 +169,7 @@ A flat `{ "<node id>": "<lead paragraph>" }` map, written by the same scraper ru
 ### Deployment (Cloudflare Workers Static Assets)
 - `wrangler.jsonc` is the source of truth: `assets.directory` is `./dist`, with SPA not-found handling. There is no `main` script; every request is a free static-asset request.
 - Workers Builds: production branch `master`, build command `npm run build`, deploy command `npx wrangler deploy`, build variable `NODE_VERSION=22`.
+- Every other branch is built as a preview with `npx wrangler preview`, which fails unless `wrangler.jsonc` has a `previews` block. It stays empty: assets are read from the top level. Preview builds do not get the production build variables, so they use Cloudflare's default Node version.
 - `public/_headers` sets immutable caching for `/assets/*`, 5-minute revalidation for the root JSON artifacts, and baseline security headers.
 - Do not add `@cloudflare/vite-plugin`: it relocates the client build to `dist/client` and generates its own Wrangler config.
 
@@ -190,7 +205,9 @@ Pan, zoom, pinch, hover and thumbnail loading must stay purely imperative:
 `canvas/drawNodes.ts` and `canvas/hitTest.ts` must agree at every zoom level:
 - Both import `getNodeTierAlpha` and `DOT_MODE_MAX_ZOOM` from `graph/tiering.ts`.
 - Both use the same "important" bypass set: selected + lineage family + search matches. (The renderer additionally bypasses the hovered node and its direct neighbours, because hover cannot depend on a hit-test result.)
-- The dot/card geometry switch is `k < 0.80`; card hit boxes are `node.width/2 + 3` by `node.height/2 + 3`; dot hit radius is `max(12 / k, dotRadius + 4)`.
+- The dot/card geometry switch is `k < 0.80`. Mouse: card hit boxes are `node.width/2 + 3` by `node.height/2 + 3`, dot hit radius is `max(12 / k, dotRadius + 4)`. Touch: 9 and 22 instead of 3 and 12.
+- The nearest node wins, searched across **every** grid cell within reach: far out, a dot's reach exceeds the area it was inserted with.
+- Touch also accepts the dot titles. `renderScene` returns the boxes it drew and the engine keeps them in `labelBoxesRef`, so what is tappable is exactly what is visible. Never recompute label positions for hit-testing.
 - Never add a tier threshold, opacity ramp or visibility rule inline in only one of the two modules.
 
 ### 3. Precomputed render artifacts
@@ -198,6 +215,7 @@ Everything expensive is computed in `graph/layout.ts`, never per frame:
 - `x`/`y`, swimlane bands, `dotRadius`, degree badge widths, pre-truncated labels (`truncatedLabel`, `truncatedLabelThumb`, `labelWidth`) and `Path2D` edge curves.
 - `measureText` lives only in `graph/layout.ts` (via `getMeasureContext`).
 - `renderScene` and the `draw*` modules must stay free of `measureText` and `shadowBlur`.
+- The layout wraps each decade by a `LayoutGrid`: `LANDSCAPE_GRID` (34 columns) or, in sheet mode, `PORTRAIT_GRID` (14 columns, so the whole map fits an upright phone). Only the wrapping may differ: same decades, order and data.
 - Dot-mode label pills are sized from `labelWidth` (the **full** label, measured once in `layout.ts`) and are never truncated or width-capped. Card labels still use `truncatedLabel` / `truncatedLabelThumb`.
 
 ### 4. Null-safe year handling
@@ -211,26 +229,40 @@ A `NaN` must never reach a transform, a `Path2D`, or the spatial grid.
 Any lazy loader for Fandom/Wikia thumbnails must:
 - set `img.referrerPolicy = 'no-referrer'`,
 - **omit `crossOrigin` entirely** (setting it triggers CORS failures on the Wikia CDN; canvas pixel readback is not used),
-- cap concurrent in-flight loads (currently 8) and return `null` while loading / on error.
+- cap concurrent in-flight loads (currently 8) and return `null` while loading / on error,
+- request a sized version through `sizedImageUrl` (`graph/images.ts`), never the original first, and fall back to the original when that fails.
 This applies to `canvas/imageCache.ts` and to the inspector `<img>` (`referrerPolicy="no-referrer"`).
 
 ### 6. Tailwind v4 & existing UX
 Preserve all styling and interaction behaviour:
 - Tailwind v4 utility classes in `components/`; no CSS-in-JS, no new stylesheet.
 - Keyboard shortcuts (`/` focus search, `Escape` clears/handles search then selection).
-- Fuzzy search dropdown + search lineage spotlighting.
+- Fuzzy search dropdown + search lineage spotlighting. The dropdown is capped at 12 rows, but `searchMatchSet` holds **every** match (one- and two-letter queries highlight only the listed rows); `Enter` selects the first row. Typo matching is a fallback: it only runs on titles when no title contains the query, and on the other fields when nothing else matched.
 - Lineage depth slider (default **1** = direct roots/successors only; stops 2, 3, 4 and **All** = unlimited). `computeLineage` owns the BFS cap; never re-implement depth filtering in a draw call.
-- The lineage legend lives in the top bar, immediately left of the node counter. The collapsible filter body is height-bounded to `bottom-[5.5rem]` (clear of the zoom cluster) and scrolls internally. Keep `pointer-events-none` on the panel's full-height column so the empty area beside the toggle never blocks canvas panning.
+- The lineage legend lives in the top bar, immediately left of the node counter; below 1024px, where it does not fit, it is shown among the filters. The colour key must be reachable at every size. The collapsible filter body is height-bounded to `bottom-[5.5rem]` (clear of the zoom cluster) and scrolls internally. Keep `pointer-events-none` on the panel's full-height column so the empty area beside the toggle never blocks canvas panning.
 - Dataset is loaded from `public/` only: there is no built-in sample, no upload button, no drag & drop and no reset-to-sample. Do not re-introduce them.
 - The inspector shows the article's lead paragraph immediately above **Key Colours**, with the CC BY-SA attribution directly under it. The paragraph comes from `aesthetics_summaries.json`, which is fetched only after the graph loads: it must never gate first paint, never trigger a relayout, and must be silently omitted when the key or the file is missing.
-- Right-hand inspector drawer slide-over (drawer width `380px`, desktop breakpoint `768px`) and the `fitToScreen`/`focusNode` offsets that account for it.
+- Right-hand inspector drawer slide-over (map offset `380px`; 45% of the width on viewports up to 500px high, i.e. phones held sideways) and the `ViewportInsets` that account for it in every camera function.
 - Active-lineage-only edges: **do not** re-introduce ambient background edges at any zoom level.
 - Dot→card LOD at `k >= 0.80`, thumbnails at `k >= 0.95`, inverse-zoom titles above dots with collision priority Selected/Hovered → Lineage/Search → Tier 1 → Tier 2 → PageRank.
 
-### 7. Bounded camera
+### 7. Phones
+- **Sheet mode** (`SHEET_MEDIA_QUERY`, mirrored by the `sheet:` variant in `index.css`) is decided by screen size, never by user agent. The `short:` variant is a phone held sideways, which keeps the side drawer and the wide grid. Change a query in both places.
+- Phones in both positions get `compactDecades`: slim decade labels that skip instead of overlapping, and titles kept whole at the screen edges.
+- The inspector sheet rests at peek, half (default) or full; the filter sheet at half or full. The map stays live above a sheet and is never covered by default. Picking another aesthetic keeps a peeking sheet at peek and brings a full one down to half (`snapAfterSelect`).
+- Dragging a sheet writes `transform` through a ref; React state changes only when it settles.
+- `useBackToClose` keeps one history entry per open sheet, so Back closes sheets before leaving the site.
+- The map moves for a sheet only when that would cover the selected node.
+- Touch targets are at least 44px high in the sheets and top bar, through `pointer-coarse:` or `sheet:`. The search text is 16px on touch, because iOS zooms the page into smaller inputs.
+- Touch events call `preventDefault` on `touchend`: otherwise the browser replays taps as mouse events, which select twice and leave a tooltip behind.
+- `CameraState.gliding` marks a coasting map. Every other camera move must clear it (all helpers in `camera.ts` do).
+- No `backdrop-blur` in sheet or short mode: blurring a canvas that repaints every frame is too slow on phones.
+
+### 8. Bounded camera
 The map must never be pannable into a blank void:
 - `canvas/camera.ts` owns `computePanLimits` / `clampCameraToBounds`; `PAN_MIN_VISIBLE_FRACTION` (0.5) is the minimum viewport overlap with `layout.bounds`.
-- Call `clampCameraToBounds` after **every** user-driven camera mutation: wheel zoom, button zoom, mouse drag, single-finger pan, pinch, `fitToScreen` and `focusNode`.
+- Call `clampCameraToBounds` after **every** user-driven camera mutation: wheel zoom, button zoom, mouse drag, single-finger pan, glide, double-tap, pinch, `fitToScreen` and `frameNode`.
+- The zoom-out limit is `computeMinScale`: `MIN_SCALE`, or less where the whole map needs less to be visible.
 - Limits use the same `availableViewport` as fit/focus, so a fitted graph stays exactly centred instead of being nudged.
 - `clampValue` maps non-finite input to a limit: a `NaN`/`Infinity` camera can never persist.
 - Drag handlers re-anchor `origCamX`/`origCamY` after clamping to avoid a dead zone when reversing direction at a bound.

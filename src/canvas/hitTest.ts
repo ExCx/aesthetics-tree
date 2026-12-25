@@ -1,7 +1,13 @@
-import { SPATIAL_CELL_SIZE } from '../graph/constants';
+import {
+  MOUSE_HIT_RADIUS,
+  SPATIAL_CELL_SIZE,
+  TOUCH_CARD_PADDING,
+  TOUCH_HIT_RADIUS,
+} from '../graph/constants';
 import { DOT_MODE_MAX_ZOOM, getNodeTierAlpha } from '../graph/tiering';
 import type {
   CameraState,
+  LabelBox,
   LayoutResult,
   LineageSets,
   PositionedNode,
@@ -16,10 +22,15 @@ export interface HitTestArgs {
   selectedId: string | null;
   lineage: LineageSets;
   searchMatchSet: Set<string>;
+  /**
+   * Set for touch only: the dot titles of the last frame, which then count as
+   * part of their node. Also switches to finger-sized targets.
+   */
+  touchLabels?: LabelBox[];
 }
 
 /**
- * O(1) spatial-hash hit-testing.
+ * Spatial-hash hit-testing. Returns the nearest node under the pointer.
  *
  * Culling parity with the renderer:
  *   - same `getNodeTierAlpha` ladder (tier 1-4 vs. zoom `k`);
@@ -39,56 +50,65 @@ export function findNodeAtScreenPos({
   selectedId,
   lineage,
   searchMatchSet,
+  touchLabels,
 }: HitTestArgs): PositionedNode | null {
   const rect = canvas.getBoundingClientRect();
   const sx = clientX - rect.left;
   const sy = clientY - rect.top;
 
+  const label = touchLabels?.find(
+    (box) => sx >= box.left && sx <= box.right && sy >= box.top && sy <= box.bottom
+  );
+  if (label) return label.node;
+
   const { x: camX, y: camY, scale: k } = camera;
   const wx = (sx - camX) / k;
   const wy = (sy - camY) / k;
   const isDotMode = k < DOT_MODE_MAX_ZOOM;
+  const dotReach = (touchLabels ? TOUCH_HIT_RADIUS : MOUSE_HIT_RADIUS) / k;
+  const cardPadding = touchLabels ? TOUCH_CARD_PADDING : 3;
 
-  // Query only the 1 spatial grid bucket under the cursor (O(1))
-  const gx = Math.floor(wx / SPATIAL_CELL_SIZE);
-  const gy = Math.floor(wy / SPATIAL_CELL_SIZE);
-  const bucket = layout.spatialGrid.get(`${gx},${gy}`);
-  if (!bucket || bucket.length === 0) return null;
+  // Far out, a dot's reach in world units exceeds the area it was inserted
+  // with, so every cell within reach is searched: one or two per axis.
+  const reach = isDotMode ? dotReach : 0;
+  const gx0 = Math.floor((wx - reach) / SPATIAL_CELL_SIZE);
+  const gx1 = Math.floor((wx + reach) / SPATIAL_CELL_SIZE);
+  const gy0 = Math.floor((wy - reach) / SPATIAL_CELL_SIZE);
+  const gy1 = Math.floor((wy + reach) / SPATIAL_CELL_SIZE);
 
-  let fallbackHit: PositionedNode | null = null;
-  for (let i = bucket.length - 1; i >= 0; i--) {
-    const node = bucket[i];
-    const isImportant =
-      node.id === selectedId ||
-      lineage.allFamilyNodes.has(node.id) ||
-      searchMatchSet.has(node.id);
+  let nearest: PositionedNode | null = null;
+  let nearestDistance = Infinity;
+  for (let gx = gx0; gx <= gx1; gx++) {
+    for (let gy = gy0; gy <= gy1; gy++) {
+      const bucket = layout.spatialGrid.get(`${gx},${gy}`);
+      if (!bucket) continue;
+      for (const node of bucket) {
+        const dx = wx - node.x;
+        const dy = wy - node.y;
+        const distance = dx * dx + dy * dy;
+        if (distance >= nearestDistance) continue;
 
-    // Respect zoom-based tier culling during pointer hit-testing
-    if (getNodeTierAlpha(node.tier, k, isImportant) <= 0.05) {
-      continue;
-    }
+        if (isDotMode) {
+          const hitR = Math.max(dotReach, node.dotRadius + 4);
+          if (distance > hitR * hitR) continue;
+        } else if (
+          Math.abs(dx) > node.width / 2 + cardPadding ||
+          Math.abs(dy) > node.height / 2 + cardPadding
+        ) {
+          continue;
+        }
 
-    let isHit: boolean;
-    if (isDotMode) {
-      const hitR = Math.max(12 / k, node.dotRadius + 4);
-      const dx = wx - node.x;
-      const dy = wy - node.y;
-      isHit = dx * dx + dy * dy <= hitR * hitR;
-    } else {
-      const halfW = node.width / 2 + 3;
-      const halfH = node.height / 2 + 3;
-      isHit =
-        wx >= node.x - halfW &&
-        wx <= node.x + halfW &&
-        wy >= node.y - halfH &&
-        wy <= node.y + halfH;
-    }
+        // Respect zoom-based tier culling during pointer hit-testing
+        const isImportant =
+          node.id === selectedId ||
+          lineage.allFamilyNodes.has(node.id) ||
+          searchMatchSet.has(node.id);
+        if (getNodeTierAlpha(node.tier, k, isImportant) <= 0.05) continue;
 
-    if (isHit) {
-      if (isImportant) return node;
-      if (!fallbackHit) fallbackHit = node;
+        nearest = node;
+        nearestDistance = distance;
+      }
     }
   }
-
-  return fallbackHit;
+  return nearest;
 }

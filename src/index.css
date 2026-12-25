@@ -1,1 +1,26 @@
 @import "tailwindcss";
+
+/* Phones held upright: panels become bottom sheets. Keep in step with
+   SHEET_MEDIA_QUERY in src/graph/constants.ts. */
+@custom-variant sheet {
+  @media (max-width: 639px), (max-width: 767px) and (orientation: portrait) {
+    @slot;
+  }
+}
+
+/* Phones held sideways. Keep in step with SHORT_VIEWPORT_HEIGHT. */
+@custom-variant short {
+  @media (max-height: 500px) {
+    @slot;
+  }
+}
+
+/* The page itself never scrolls: no pull-to-refresh or bounce while panning,
+   and no white bars beside a notch in landscape. */
+@layer base {
+  html,
+  body {
+    background-color: #090d16;
+    overscroll-behavior: none;
+  }
+}

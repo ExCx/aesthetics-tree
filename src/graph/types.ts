@@ -109,6 +109,14 @@ export interface LayoutEdge extends GraphEdge, BezierGeometry {
   targetTier: number;
 }
 
+/** How the layout wraps each decade. */
+export interface LayoutGrid {
+  /** Most nodes side by side before a decade wraps onto another row. */
+  columns: number;
+  /** World px kept free on both sides of the map. */
+  sideMargin: number;
+}
+
 export interface Swimlane {
   id: string;
   label: string;
@@ -164,6 +172,8 @@ export interface SceneState {
   showSubgenres: boolean;
   showChronological: boolean;
   showOverlaps: boolean;
+  /** Phones: slim decade labels instead of the full badges, and whole titles. */
+  compactDecades: boolean;
 }
 
 // ============================================================================
@@ -176,6 +186,19 @@ export interface CameraState {
   targetX: number;
   targetY: number;
   targetScale: number;
+  /** Coasting after a flick: eases more slowly than a deliberate camera move. */
+  gliding: boolean;
+}
+
+/** Resting positions of a bottom sheet. */
+export type SheetSnap = 'peek' | 'half' | 'full';
+
+/** What currently covers part of the map; decides the usable viewport. */
+export interface PanelState {
+  open: boolean;
+  /** Bottom sheet (upright phones) instead of the right-hand drawer. */
+  isSheet: boolean;
+  snap: SheetSnap;
 }
 
 export interface DragState {
@@ -203,6 +226,15 @@ export type ThumbnailLoader = (url: string) => HTMLImageElement | null;
 /** Mutated in place so the draw loop can avoid redundant globalAlpha writes. */
 export interface AlphaState {
   current: number;
+}
+
+/** Screen area of a dot title drawn in the last frame. */
+export interface LabelBox {
+  node: PositionedNode;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
 }
 
 /** A node title queued for the inverse-zoom screen-space label pass. */

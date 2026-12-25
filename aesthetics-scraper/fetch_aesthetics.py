@@ -83,7 +83,11 @@ def parse_year(decade_str):
     year_match = re.search(r"(1[6-9]\d{2}|20[0-2]\d)", decade_str)
     if year_match: return int(year_match.group(1))
     century_match = re.search(r"(\d{2})(?:st|nd|rd|th)\s+century", decade_str, re.IGNORECASE)
-    if century_match: return (int(century_match.group(1)) - 1) * 100 + 50
+    if century_match:
+        century = int(century_match.group(1))
+        # Past centuries map to their midpoint, but the 21st's (2050) is still in
+        # the future and would sort after everything else: use its start instead.
+        return 2000 if century >= 21 else (century - 1) * 100 + 50
     return None
 
 def parse_infobox(wikitext):

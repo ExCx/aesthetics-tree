@@ -1,15 +1,24 @@
 import { useCallback, useEffect } from 'react';
-import type { MouseEvent as ReactMouseEvent, RefObject, TouchEvent as ReactTouchEvent } from 'react';
-import { WHEEL_ZOOM_STEP } from '../graph/constants';
+import type { MouseEvent as ReactMouseEvent, RefObject } from 'react';
+import { MIN_SCALE, WHEEL_ZOOM_STEP } from '../graph/constants';
 import type {
   CameraState,
   DragState,
+  LabelBox,
   LayoutResult,
   LineageSets,
+  PanelState,
   PositionedNode,
 } from '../graph/types';
-import { clampCameraToBounds, zoomCameraAt } from './camera';
+import {
+  clampCameraToBounds,
+  computeMinScale,
+  computeViewportInsets,
+  zoomCameraAt,
+} from './camera';
 import { findNodeAtScreenPos } from './hitTest';
+import { useTouchGestures } from './useTouchGestures';
+import type { TouchGestureHandlers } from './useTouchGestures';
 
 export interface UseCanvasInteractionsArgs {
   canvasRef: RefObject<HTMLCanvasElement | null>;
@@ -20,7 +29,9 @@ export interface UseCanvasInteractionsArgs {
   dirtyRef: RefObject<boolean>;
   hoveredIdRef: RefObject<string | null>;
   dragStateRef: RefObject<DragState>;
+  labelBoxesRef: RefObject<LabelBox[]>;
   layout: LayoutResult;
+  panel: PanelState;
   selectedId: string | null;
   lineage: LineageSets;
   searchMatchSet: Set<string>;
@@ -28,21 +39,18 @@ export interface UseCanvasInteractionsArgs {
   onClearSelection: () => void;
 }
 
-export interface CanvasInteractionHandlers {
+export interface CanvasInteractionHandlers extends TouchGestureHandlers {
   handlePointerDown: (e: ReactMouseEvent<HTMLCanvasElement>) => void;
   handlePointerMove: (e: ReactMouseEvent<HTMLCanvasElement>) => void;
   handlePointerUp: (e: ReactMouseEvent<HTMLCanvasElement>) => void;
   handlePointerLeave: () => void;
-  handleTouchStart: (e: ReactTouchEvent<HTMLCanvasElement>) => void;
-  handleTouchMove: (e: ReactTouchEvent<HTMLCanvasElement>) => void;
-  handleTouchEnd: (e: ReactTouchEvent<HTMLCanvasElement>) => void;
   stepZoom: (multiplier: number) => void;
 }
 
 /**
- * Imperative pointer/touch interaction layer.
+ * Imperative mouse interaction layer; touch lives in `useTouchGestures`.
  *
- * Pan, pinch, wheel zoom and hover all mutate `cameraRef` / `dragStateRef` /
+ * Pan, wheel zoom and hover all mutate `cameraRef` / `dragStateRef` /
  * `hoveredIdRef` and set `dirtyRef`, deliberately never calling `setState`
  * (except when a click resolves to a selection change).
  */
@@ -55,7 +63,9 @@ export function useCanvasInteractions({
   dirtyRef,
   hoveredIdRef,
   dragStateRef,
+  labelBoxesRef,
   layout,
+  panel,
   selectedId,
   lineage,
   searchMatchSet,
@@ -73,10 +83,17 @@ export function useCanvasInteractions({
     clampCameraToBounds(
       cameraRef.current,
       bounds,
-      { width: rect.width, height: rect.height },
-      Boolean(selectedId)
+      rect,
+      computeViewportInsets(rect, panel)
     );
-  }, [containerRef, cameraRef, bounds, selectedId]);
+  }, [containerRef, cameraRef, bounds, panel]);
+
+  const getMinScale = useCallback((): number => {
+    const container = containerRef.current;
+    return container
+      ? computeMinScale(bounds, container.getBoundingClientRect())
+      : MIN_SCALE;
+  }, [containerRef, bounds]);
 
   const hitTest = useCallback(
     (clientX: number, clientY: number): PositionedNode | null => {
@@ -94,6 +111,26 @@ export function useCanvasInteractions({
       });
     },
     [canvasRef, cameraRef, layout, selectedId, lineage, searchMatchSet]
+  );
+
+  /** Finger-sized targets, and the drawn titles count as part of their node. */
+  const hitTestTouch = useCallback(
+    (clientX: number, clientY: number): PositionedNode | null => {
+      const canvas = canvasRef.current;
+      if (!canvas) return null;
+      return findNodeAtScreenPos({
+        clientX,
+        clientY,
+        canvas,
+        camera: cameraRef.current,
+        layout,
+        selectedId,
+        lineage,
+        searchMatchSet,
+        touchLabels: labelBoxesRef.current,
+      });
+    },
+    [canvasRef, cameraRef, labelBoxesRef, layout, selectedId, lineage, searchMatchSet]
   );
 
   // Imperatively show/hide floating hover tooltip without triggering React state
@@ -141,12 +178,13 @@ export function useCanvasInteractions({
         cameraRef.current,
         mouseX,
         mouseY,
-        e.deltaY < 0 ? WHEEL_ZOOM_STEP : 1 / WHEEL_ZOOM_STEP
+        e.deltaY < 0 ? WHEEL_ZOOM_STEP : 1 / WHEEL_ZOOM_STEP,
+        getMinScale()
       );
       clampToBounds();
       dirtyRef.current = true;
     },
-    [canvasRef, cameraRef, clampToBounds, dirtyRef]
+    [canvasRef, cameraRef, clampToBounds, dirtyRef, getMinScale]
   );
 
   useEffect(() => {
@@ -189,6 +227,7 @@ export function useCanvasInteractions({
         cameraRef.current.y = ny;
         cameraRef.current.targetX = nx;
         cameraRef.current.targetY = ny;
+        cameraRef.current.gliding = false;
         clampToBounds();
         // Re-anchor at the clamped position so the pointer keeps hold of the
         // canvas after hitting a bound (no dead zone when reversing direction).
@@ -244,117 +283,34 @@ export function useCanvasInteractions({
     updateHoverTooltip(null, 0, 0);
   }, [dirtyRef, dragStateRef, hoveredIdRef, updateHoverTooltip]);
 
-  const handleTouchStart = useCallback(
-    (e: ReactTouchEvent<HTMLCanvasElement>) => {
-      const cam = cameraRef.current;
-      if (e.touches.length === 1) {
-        const t = e.touches[0];
-        dragStateRef.current = {
-          active: true,
-          moved: false,
-          startX: t.clientX,
-          startY: t.clientY,
-          origCamX: cam.x,
-          origCamY: cam.y,
-          pinchDist: 0,
-          origCamScale: cam.scale,
-        };
-      } else if (e.touches.length === 2) {
-        const [t1, t2] = [e.touches[0], e.touches[1]];
-        const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-        dragStateRef.current = {
-          active: true,
-          moved: true,
-          startX: (t1.clientX + t2.clientX) / 2,
-          startY: (t1.clientY + t2.clientY) / 2,
-          origCamX: cam.x,
-          origCamY: cam.y,
-          pinchDist: dist,
-          origCamScale: cam.scale,
-        };
-      }
-    },
-    [cameraRef, dragStateRef]
-  );
-
-  const handleTouchMove = useCallback(
-    (e: ReactTouchEvent<HTMLCanvasElement>) => {
-      const drag = dragStateRef.current;
-      if (!drag.active) return;
-      if (e.touches.length === 1 && drag.pinchDist === 0) {
-        const t = e.touches[0];
-        const dx = t.clientX - drag.startX;
-        const dy = t.clientY - drag.startY;
-        if (Math.abs(dx) > 5 || Math.abs(dy) > 5) drag.moved = true;
-        const nx = drag.origCamX + dx;
-        const ny = drag.origCamY + dy;
-        cameraRef.current.x = nx;
-        cameraRef.current.y = ny;
-        cameraRef.current.targetX = nx;
-        cameraRef.current.targetY = ny;
-        clampToBounds();
-        drag.origCamX = cameraRef.current.x - dx;
-        drag.origCamY = cameraRef.current.y - dy;
-        dirtyRef.current = true;
-      } else if (e.touches.length === 2 && drag.pinchDist > 0) {
-        const [t1, t2] = [e.touches[0], e.touches[1]];
-        const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-        const scaleFactor = dist / drag.pinchDist;
-        const newScale = Math.max(
-          0.14,
-          Math.min(3.5, drag.origCamScale * scaleFactor)
-        );
-        const midX = (t1.clientX + t2.clientX) / 2;
-        const midY = (t1.clientY + t2.clientY) / 2;
-        const worldX = (drag.startX - drag.origCamX) / drag.origCamScale;
-        const worldY = (drag.startY - drag.origCamY) / drag.origCamScale;
-        const nx = midX - worldX * newScale;
-        const ny = midY - worldY * newScale;
-        cameraRef.current = {
-          x: nx,
-          y: ny,
-          scale: newScale,
-          targetX: nx,
-          targetY: ny,
-          targetScale: newScale,
-        };
-        clampToBounds();
-        if (zoomTextRef.current) {
-          zoomTextRef.current.textContent = `${Math.round(newScale * 100)}%`;
-        }
-        dirtyRef.current = true;
-      }
-    },
-    [cameraRef, clampToBounds, dirtyRef, dragStateRef, zoomTextRef]
-  );
-
-  const handleTouchEnd = useCallback(
-    (e: ReactTouchEvent<HTMLCanvasElement>) => {
-      const drag = dragStateRef.current;
-      if (drag.active && !drag.moved && e.changedTouches.length === 1) {
-        const t = e.changedTouches[0];
-        const hit = hitTest(t.clientX, t.clientY);
-        if (hit) {
-          onSelectNode(hit.id);
-        } else {
-          onClearSelection();
-        }
-      }
-      drag.active = false;
-    },
-    [dragStateRef, hitTest, onSelectNode, onClearSelection]
-  );
+  const touchHandlers = useTouchGestures({
+    zoomTextRef,
+    cameraRef,
+    dirtyRef,
+    dragStateRef,
+    clampToBounds,
+    getMinScale,
+    hitTest: hitTestTouch,
+    onSelectNode,
+    onClearSelection,
+  });
 
   const stepZoom = useCallback(
     (multiplier: number) => {
       const container = containerRef.current;
       if (!container) return;
       const rect = container.getBoundingClientRect();
-      zoomCameraAt(cameraRef.current, rect.width / 2, rect.height / 2, multiplier);
+      zoomCameraAt(
+        cameraRef.current,
+        rect.width / 2,
+        rect.height / 2,
+        multiplier,
+        getMinScale()
+      );
       clampToBounds();
       dirtyRef.current = true;
     },
-    [containerRef, cameraRef, clampToBounds, dirtyRef]
+    [containerRef, cameraRef, clampToBounds, dirtyRef, getMinScale]
   );
 
   return {
@@ -362,9 +318,7 @@ export function useCanvasInteractions({
     handlePointerMove,
     handlePointerUp,
     handlePointerLeave,
-    handleTouchStart,
-    handleTouchMove,
-    handleTouchEnd,
+    ...touchHandlers,
     stepZoom,
   };
 }
