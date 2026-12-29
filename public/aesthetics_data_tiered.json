@@ -11142,7 +11142,7 @@
       "motifs": "Gold jewelry, high-top retro sneakers, shaven-side hairstyles, modified cars, tracksuit jackets",
       "colours": "Phosphorescent neon, gold, white, denim blue",
       "platform": "",
-      "location": "Spain (specifically Madrid and the Levante)",
+      "location": "Spain (primarily Madrid, Catalonia, Valencia, and Alicante)",
       "image": "https://static.wikia.nocookie.net/aesthetics/images/c/c3/Pokerus.jpg/revision/latest?cb=20251231172549",
       "url": "https://aesthetics.fandom.com/wiki/Pokero",
       "pagerank": 0.000532611129171139,
@@ -31598,12 +31598,12 @@
     },
     {
       "source": "Hipster",
-      "target": "Indie Sleaze",
+      "target": "Indie",
       "type": "overlap"
     },
     {
       "source": "Hipster",
-      "target": "Indie",
+      "target": "Indie Sleaze",
       "type": "overlap"
     },
     {
